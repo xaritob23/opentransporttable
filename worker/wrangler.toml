@@ -1,0 +1,8 @@
+name = "ott-upload"
+main = "upload-worker.js"
+compatibility_date = "2026-01-01"
+[vars]
+SUPABASE_URL = "https://dryutqqwttpwlglmirgb.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_IHPoaerXyfLjZnAMTglrOg_9k6XyHQv"
+GH_REPO = "xaritob23/opentransporttable-photos"
+GH_BRANCH = "main"
