@@ -1,10 +1,839 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OpenTransportTable — База данных / Фотогалерея</title>
-<link rel="stylesheet" href="css/style.css"></head>
-<body data-page="index"><div id="hdr"></div>
-<div class="wrap"><main id="main"><div id="flash"></div><div id="content">Загрузка…</div></main></div>
-<div id="ftr"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/config.js"></script><script src="js/app.js"></script><script src="js/pages.js"></script>
-</body></html>
+<title>OpenTransportTable — Городской электротранспорт</title>
+<style>
+:root{
+  --rail:#0b57a4; --rail-deep:#083a6e; --signal:#d92b2b; --amber:#e8a013; --acid:#2f9e44; --info:#1098ad;
+  --bg:#f4f5f7; --surface:#ffffff; --surface2:#eceef1; --overlay:#ffffff; --ink:#1c2126; --ink2:#5c6670; --line:#cfd4da;
+  --menu:#e2e5e9; --menu-ink:#22272c; --link:#0b57a4; --visited:#6b4fa0;
+  --st-operating:#e2f0e2; --st-never:#e2e2f2; --st-stopped:#fff6d8; --st-withdrawn:#ffe8c8; --st-scrapped:#f4dcdc;
+  --st-unknown:#e8e8e8; --st-modernized:#ece0f4; --st-renumbered:#dcecf4; --st-transferred:#d8d8f0; --st-plate:#f0e8d8;
+  --shadow:0 10px 30px rgba(16,24,40,.12); --scrim:rgba(12,18,26,.5);
+}
+body.dark{
+  --bg:#14181d; --surface:#1c2229; --surface2:#242b34; --overlay:#202730; --ink:#dfe5ea; --ink2:#93a0ac; --line:#39424c;
+  --menu:#232a32; --menu-ink:#e6ebf0; --link:#6db1ff; --visited:#b79ae0;
+  --st-operating:#1e3320; --st-never:#23233c; --st-stopped:#3a351a; --st-withdrawn:#3a2a18; --st-scrapped:#3a2222;
+  --st-unknown:#2c2c2c; --st-modernized:#2e2236; --st-renumbered:#1e2e36; --st-transferred:#24243a; --st-plate:#332e1e;
+  --shadow:0 12px 34px rgba(0,0,0,.5); --scrim:rgba(0,0,0,.66);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:12px/1.5 Verdana,Geneva,sans-serif;transition:background .3s,color .3s}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background:radial-gradient(900px 300px at 85% -60px,rgba(11,87,164,.10),transparent 60%),radial-gradient(700px 260px at 8% -40px,rgba(16,152,173,.08),transparent 60%)}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}a:visited{color:var(--visited)}
+h1{font:bold 19px Arial;margin:10px 0 6px;letter-spacing:.2px}
+h2{font:bold 15px Arial;margin:8px 0}
+h4{font:bold 12px Arial;margin:16px 0 7px;border-bottom:1px solid var(--line);padding-bottom:4px}
+::selection{background:var(--rail);color:#fff}
+*{scrollbar-width:thin;scrollbar-color:var(--rail) var(--surface2)}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:var(--surface2)}
+*::-webkit-scrollbar-thumb{background:linear-gradient(var(--rail),var(--rail-deep));border-radius:6px;border:2px solid var(--surface2)}
+*::-webkit-scrollbar-thumb:hover{background:var(--signal)}
+header{position:sticky;top:0;z-index:60;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 2px 10px rgba(10,20,30,.06)}
+.top{display:flex;align-items:center;gap:14px;padding:9px 16px;max-width:1440px;margin:0 auto;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:9px;font:bold 22px Arial;color:var(--rail)!important;white-space:nowrap}
+.logo svg{width:46px;height:34px;filter:drop-shadow(0 2px 3px rgba(11,87,164,.35))}
+.tagline{color:var(--ink2);font-size:11px;line-height:1.35}
+.userbox{margin-left:auto;font-size:11px;text-align:right;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.modebadge{font-size:10px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);background:var(--surface2);color:var(--ink2)}
+.modebadge.live{border-color:var(--acid);color:var(--acid)}
+nav.menu{background:var(--menu);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;max-width:1440px;margin:0 auto;position:relative}
+.menu>li{list-style:none;position:relative}
+.menu>li>a{display:block;padding:7px 13px;font-weight:bold;color:var(--menu-ink)!important;font-size:11px}
+.menu>li:hover>a,.menu>li.open>a{background:var(--rail);color:#fff!important}
+.menu ul{display:none;position:absolute;left:0;top:100%;background:var(--overlay);border:1px solid var(--line);min-width:220px;padding:5px 0;box-shadow:var(--shadow);z-index:70}
+.menu li:hover>ul,.menu li.open>ul{display:block}
+.menu ul li{list-style:none;position:relative}
+.menu ul a{display:block;padding:5px 13px;color:var(--link)!important;font-weight:normal}
+.menu ul a:hover{background:var(--surface2)}
+.menu ul ul{left:100%;top:0}
+.wrap{max-width:1440px;margin:0 auto;padding:14px 16px 30px;position:relative;z-index:1}
+.crumbs{color:var(--ink2);margin:4px 0 8px;font-size:11px}
+.muted{color:var(--ink2)}.small{font-size:10.5px}
+.grid2{display:flex;gap:26px;flex-wrap:wrap}.col{flex:1;min-width:300px}.side{width:270px;flex-shrink:0}
+.box{border:1px solid var(--line);padding:10px 12px;margin:9px 0;background:var(--surface);border-radius:6px}
+table.data{border-collapse:collapse;width:100%;margin:7px 0;background:var(--surface)}
+table.data td,table.data th{border:1px solid var(--line);padding:3px 6px;font-size:11px;vertical-align:top}
+table.data th{background:var(--surface2);text-align:left;position:sticky;top:96px;z-index:5}
+tr.st-operating{background:var(--st-operating)}tr.st-never{background:var(--st-never)}tr.st-stopped{background:var(--st-stopped)}
+tr.st-withdrawn{background:var(--st-withdrawn)}tr.st-scrapped{background:var(--st-scrapped)}tr.st-unknown{background:var(--st-unknown)}
+tr.st-modernized{background:var(--st-modernized)}tr.st-renumbered{background:var(--st-renumbered)}tr.st-transferred{background:var(--st-transferred)}tr.st-plate{background:var(--st-plate)}
+.legend span{display:inline-block;border:1px solid var(--line);padding:1px 7px;margin:2px;border-radius:3px}
+.thumbs{display:flex;flex-wrap:wrap;gap:15px}
+.thumb{width:202px;font-size:10.5px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px;transition:transform .18s,box-shadow .18s}
+.thumb:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.thumb img{width:100%;height:132px;object-fit:cover;display:block;border-radius:4px;background:var(--surface2)}
+.thumb .cap{margin-top:5px;font-weight:bold}
+.counters{color:var(--ink2)}
+.pager{margin:10px 0}.pager a,.pager b{padding:2px 8px;border:1px solid var(--line);margin-right:4px;display:inline-block;border-radius:4px;background:var(--surface)}
+.pager b{background:var(--rail);color:#fff;border-color:var(--rail)}
+.btn{display:inline-block;border:1px solid var(--line);background:var(--surface2);padding:4px 12px;cursor:pointer;font:11px Verdana;color:var(--ink);border-radius:5px;transition:all .15s}
+.btn:hover{border-color:var(--rail);color:var(--rail);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,var(--rail),var(--rail-deep));color:#fff;border-color:var(--rail-deep)}
+.btn.primary:hover{color:#fff;filter:brightness(1.12)}
+.btn.danger{background:var(--signal);color:#fff;border-color:var(--signal)}
+.btn.ok{background:var(--acid);color:#fff;border-color:var(--acid)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+input,select,textarea{font:11px Verdana;padding:5px 7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:5px;max-width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(11,87,164,.35);border-color:var(--rail)}
+label{display:inline-block;margin:3px 9px 3px 0}
+.formrow{margin:8px 0}.formrow>label{display:block;font-weight:bold;margin-bottom:3px}
+.flash{border:1px solid var(--acid);background:var(--st-operating);padding:9px 12px;margin:9px 0;border-radius:6px}
+.flash.err{border-color:var(--signal);background:var(--st-scrapped)}
+.status{display:inline-block;padding:1px 8px;border:1px solid var(--line);font-size:10px;border-radius:20px}
+.status.queue{background:var(--st-stopped)}.status.held{background:var(--st-withdrawn)}.status.published{background:var(--st-operating)}
+.status.conditional{background:var(--st-renumbered)}.status.rejected{background:var(--st-scrapped)}
+.status.pending{background:var(--st-stopped)}.status.approved{background:var(--st-operating)}
+.filters{background:var(--surface);border:1px solid var(--line);padding:7px 10px;margin:7px 0;border-radius:6px}
+.filters a,.filters b{margin-right:4px}
+.comment{border:1px solid var(--line);margin:9px 0;padding:7px 10px;background:var(--surface);border-radius:6px}
+.comment .head{color:var(--ink2);font-size:10px}
+.comment .quote{border-left:3px solid var(--rail);padding-left:9px;color:var(--ink2);margin:5px 0}
+.rate{color:var(--acid);font-weight:bold}.rate.neg{color:var(--signal)}
+.photo-main{text-align:center;margin:12px 0}
+.photo-main img{max-width:100%;max-height:620px;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
+.photo-nav{font-size:30px;font-weight:bold;padding:0 16px;vertical-align:middle;cursor:pointer;user-select:none}
+.photo-nav:hover{color:var(--signal)}
+.caption{font-size:13px;margin:7px 0}.caption b{font-size:14px}
+.votebox{border:1px solid var(--line);background:var(--surface);padding:12px;margin:12px 0;border-radius:8px}
+.remarks-list{columns:2 300px}.remarks-list label{display:block;font-weight:normal}
+.angle{display:inline-block;border:1px solid var(--line);width:28px;height:28px;text-align:center;line-height:28px;cursor:pointer;margin:2px;font-size:15px;border-radius:5px;background:var(--surface)}
+.angle.on{background:var(--rail);color:#fff;border-color:var(--rail)}
+.depot{border-bottom:1px dotted var(--line);padding:6px 0}
+.depot .mark{font-weight:bold;width:15px;display:inline-block;color:var(--acid)}
+.depot .mark.closed{color:var(--signal)}
+.country-cols{columns:4 250px;column-gap:26px}.country-cols h4{break-after:avoid}
+.footer{border-top:1px solid var(--line);margin-top:26px;padding:12px 16px;color:var(--ink2);font-size:10.5px;max-width:1440px;margin-left:auto;margin-right:auto}
+.footer a{color:var(--ink2)!important}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--overlay);border:1px solid var(--line);border-left:4px solid var(--rail);padding:10px 14px;border-radius:7px;box-shadow:var(--shadow);max-width:340px;animation:tin .25s ease}
+.toast.err{border-left-color:var(--signal)}.toast.ok{border-left-color:var(--acid)}
+@keyframes tin{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+#drawer{position:fixed;top:0;right:-520px;width:500px;max-width:94vw;height:100vh;background:var(--overlay);border-left:1px solid var(--line);box-shadow:var(--shadow);z-index:150;transition:right .28s ease;overflow-y:auto;padding:18px}
+#drawer.open{right:0}
+#scrim{position:fixed;inset:0;background:var(--scrim);z-index:140;opacity:0;pointer-events:none;transition:opacity .25s}
+#scrim.on{opacity:1;pointer-events:auto}
+.skel{background:linear-gradient(90deg,var(--surface2) 25%,var(--surface) 50%,var(--surface2) 75%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:6px}
+@keyframes sk{to{background-position:-200% 0}}
+.fadein{animation:fi .35s ease}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.kpi{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
+.kpi div{flex:1;min-width:130px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi b{font-size:20px;color:var(--rail);display:block}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.chk{width:auto!important}
+@media(max-width:860px){.side{width:100%}.country-cols{columns:2 200px}.menu ul ul{left:0;top:100%}table.data th{position:static}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <a class="logo" href="#/"><svg viewBox="0 0 46 34"><rect x="6" y="8" width="34" height="18" rx="3" fill="#0b57a4"/><rect x="9" y="11" width="7" height="6" fill="#fff"/><rect x="18" y="11" width="7" height="6" fill="#fff"/><rect x="27" y="11" width="7" height="6" fill="#fff"/><circle cx="13" cy="28" r="3" fill="#333"/><circle cx="33" cy="28" r="3" fill="#333"/><path d="M18 8 L23 2 L28 8" stroke="#0b57a4" fill="none" stroke-width="2"/></svg>OpenTransportTable</a>
+    <div class="tagline">Городской электротранспорт<br>База данных / Фотогалерея</div>
+    <div class="userbox" id="userbox"></div>
+  </div>
+  <ul class="menu" id="menu"></ul>
+</header>
+<div class="wrap"><div id="flash"></div><main id="view" class="fadein"></main></div>
+<div class="footer" id="footer"></div>
+<div id="scrim" onclick="closeDrawer()"></div>
+<div id="drawer"></div>
+<div id="toasts"></div>
+<script>
+"use strict";
+/* ================= CONFIG ================= */
+const CFG = Object.assign({ SUPABASE_URL:"", SUPABASE_ANON_KEY:"", UPLOAD_URL:"", PAGE:30 },
+  JSON.parse(localStorage.getItem("ott_cfg")||"{}"));
+const KINDS=[["tram","Трамвай"],["troll","Троллейбус"],["metro","Метрополитен"],["monorail","Монорельс"],["funicular","Фуникулёр"],["glt","Транслор"],["agt","Мувер (АТН)"],["maglev","Маглев"],["ebus","Электробус"]];
+const kindName=k=>(KINDS.find(x=>x[0]===k)||["","Прочее"])[1];
+const VSTATUS={operating:"Эксплуатируется",never:"Не был в эксплуатации в этом городе",stopped:"Не эксплуатируется",withdrawn:"Выведен из эксплуатации / ожидание исключения",scrapped:"Списан",unknown:"Местонахождение и судьба неизвестны",modernized:"КВР/модернизация (смена модели)",renumbered:"Перенумерован/передан в пределах города",transferred:"Передан в другой город",plate:"Смена госномера (в пределах предприятия)"};
+const PSTATUS={queue:"В очереди",held:"Задержано",published:"Опубликовано",conditional:"Опубликовано условно",rejected:"Отклонено"};
+const MONTHS=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const WD=["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
+const REMARKS=["Не указан автор/источник","В профиле ТС уже достаточно снимков в таком ракурсе","Вы не автор этого фото","Дата не указана или ошибочная","Завален горизонт","Малоинформативно","Не отвечает тематике сайта","Неверно указан бортовой номер","Неверно указан ракурс","Недостаточно резкое","Недоэкспонировано","Неудачная компоновка кадра","Неудачное освещение","Низкая детализация","Объект съёмки не в фокусе","Пересвечено","Посторонние предметы/люди в кадре","Равноценные фото ТС уже есть","Сильные шумы","Смазано","Транспортное средство не целиком","Фотография слишком маленькая","Чрезмерная обработка","Это фото уже опубликовано"];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[rnd(0,a.length-1)];
+const fmtD=ts=>{const d=new Date(ts),p=n=>String(n).padStart(2,"0");return `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()}`};
+const fmtDT=ts=>{const d=new Date(ts),p=n=>String(n).padStart(2,"0");return `${fmtD(ts)} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const shotText=(y,m,d)=>{if(!y)return"";if(m&&d)return `${d} ${MONTHS[m-1]} ${y} г., ${WD[new Date(y,m-1,d).getDay()]}`;if(m)return MONTHS[m-1][0].toUpperCase()+MONTHS[m-1].slice(1)+` ${y} г.`;return `${y} г.`};
+function toast(msg,type="",undo){const t=document.createElement("div");t.className="toast "+type;t.innerHTML=esc(msg)+(undo?' <a href="#" style="margin-left:8px;font-weight:bold">Отменить</a>':"");$("#toasts").appendChild(t);if(undo)t.querySelector("a").onclick=e=>{e.preventDefault();undo();t.remove();toast("Действие отменено","ok")};setTimeout(()=>t.remove(),undo?8000:4200)}
+function flash(msg,err){$("#flash").innerHTML=`<div class="flash${err?" err":""}">${esc(msg)}</div>`;setTimeout(()=>{$("#flash").innerHTML=""},6000)}
+function openDrawer(html){$("#drawer").innerHTML=`<div style="text-align:right"><button class="btn" onclick="closeDrawer()">✕ Закрыть</button></div>`+html;$("#drawer").classList.add("open");$("#scrim").classList.add("on")}
+function closeDrawer(){$("#drawer").classList.remove("open");$("#scrim").classList.remove("on")}
+window.closeDrawer=closeDrawer;
+/* ================= SVG "PHOTOS" ================= */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function svgPhoto(seed,kind,num){
+  const r=mulberry(seed*7919+13);
+  const skies=[["#7fb2e5","#dceaf7"],["#f2b26b","#f7e3c8"],["#8d99ae","#dfe3ea"],["#5b7fa6","#c9d8ea"],["#e88f67","#f6d9c4"]];
+  const [s1,s2]=skies[Math.floor(r()*skies.length)];
+  const bodyCols=["#c62828","#1565c0","#2e7d32","#ef6c00","#6a1b9a","#00838f","#ad1457","#37474f"];
+  const bc=bodyCols[Math.floor(r()*bodyCols.length)];
+  let buildings="";for(let i=0;i<9;i++){const w=90+r()*90,h=140+r()*220,x=i*150-40;buildings+=`<rect x="${x}" y="${560-h}" width="${w}" height="${h}" fill="hsl(${210+r()*40},${8+r()*14}%,${38+r()*22}%)"/>`;for(let wy=560-h+16;wy<540;wy+=26)for(let wx=x+10;wx<x+w-14;wx+=24)if(r()>.4)buildings+=`<rect x="${wx}" y="${wy}" width="12" height="14" fill="rgba(255,235,170,${.25+r()*.5})"/>`}
+  const isTroll=kind==="troll"||kind==="ebus";
+  const wires=isTroll?`<path d="M0 150 Q 640 120 1280 150" stroke="#333" fill="none" stroke-width="3"/><path d="M0 190 Q 640 160 1280 190" stroke="#333" fill="none" stroke-width="3"/>`:`<line x1="0" y1="140" x2="1280" y2="140" stroke="#444" stroke-width="3"/>`;
+  const poles=isTroll?`<line x1="700" y1="330" x2="830" y2="165" stroke="#222" stroke-width="5"/><line x1="740" y1="330" x2="880" y2="185" stroke="#222" stroke-width="5"/>`:`<path d="M640 320 L700 250 L760 320 M700 250 L700 150" stroke="#222" stroke-width="6" fill="none"/>`;
+  const rails=isTroll?"":`<rect x="0" y="640" width="1280" height="8" fill="#6b6f76"/><rect x="0" y="676" width="1280" height="8" fill="#6b6f76"/>`;
+  let windows="";for(let i=0;i<7;i++)windows+=`<rect x="${330+i*92}" y="380" width="70" height="62" rx="6" fill="#bfe3f2" stroke="#222" stroke-width="3"/>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s1}"/><stop offset="1" stop-color="${s2}"/></linearGradient><filter id="n"><feTurbulence baseFrequency=".9" numOctaves="2" opacity=".05"/></filter></defs><rect width="1280" height="800" fill="url(#s)"/><circle cx="${180+r()*900}" cy="120" r="46" fill="#fff6d8" opacity=".9"/>${buildings}<rect y="560" width="1280" height="240" fill="#565b63"/><rect y="560" width="1280" height="26" fill="#7d838c"/>${rails}${wires}<g>${poles}<rect x="300" y="350" width="700" height="220" rx="26" fill="${bc}" stroke="#1a1a1a" stroke-width="5"/><rect x="300" y="470" width="700" height="26" fill="rgba(255,255,255,.85)"/>${windows}<rect x="930" y="380" width="52" height="120" rx="8" fill="#9fd4ea" stroke="#222" stroke-width="3"/><rect x="316" y="380" width="40" height="120" rx="8" fill="#9fd4ea" stroke="#222" stroke-width="3"/><circle cx="420" cy="580" r="34" fill="#222"/><circle cx="420" cy="580" r="15" fill="#888"/><circle cx="860" cy="580" r="34" fill="#222"/><circle cx="860" cy="580" r="15" fill="#888"/><rect x="600" y="362" width="120" height="26" rx="5" fill="#111"/><text x="660" y="381" font-family="Arial" font-size="19" fill="#ffd54f" text-anchor="middle" font-weight="bold">${esc(num)}</text><circle cx="318" cy="540" r="9" fill="#ffe082"/><circle cx="982" cy="540" r="9" fill="#ef5350"/></g><rect width="1280" height="800" filter="url(#n)" opacity=".5"/></svg>`;
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+/* ================= SEED + DB ================= */
+const DBKEY="ott_db_v3";
+let DB=null,SESSION=null,LIVE=null;
+function seed(){
+  const users=[
+    {id:"u1",username:"Администратор",pass:"owner123",role:"owner",city:"Москва",gender:"мужской",about:"Владелец проекта.",idx:60,created:Date.now()-864e5*400},
+    {id:"u2",username:"Фотомод",pass:"mod123",role:"photomod",city:"Пермь",gender:"",about:"Рассматриваю фотографии.",idx:22,created:Date.now()-864e5*300},
+    {id:"u3",username:"Автор",pass:"user123",role:"user",city:"Москва",gender:"мужской",about:"Снимаю трамваи.",idx:5,created:Date.now()-864e5*90},
+    {id:"u4",username:"TramSpotter",pass:"user123",role:"user",city:"Санкт-Петербург",gender:"",about:"",idx:14,created:Date.now()-864e5*200},
+    {id:"u5",username:"TrollFan",pass:"user123",role:"user",city:"Пермь",gender:"",about:"",idx:9,created:Date.now()-864e5*150}
+  ];
+  const cities=[
+    {id:1,name:"Москва",country:"Россия",region:"Центральный",kinds:["tram","troll","metro","ebus"],status:"published",by:"u1",created:Date.now()-864e5*380,published:Date.now()-864e5*379,desc:"Крупнейшая сеть городского электротранспорта страны.",lat:55.75,lon:37.62},
+    {id:2,name:"Санкт-Петербург",country:"Россия",region:"Северо-Западный",kinds:["tram","troll","metro"],status:"published",by:"u1",created:Date.now()-864e5*370,published:Date.now()-864e5*369,desc:"Крупнейшая трамвайная сеть мира по протяжённости.",lat:59.94,lon:30.31},
+    {id:3,name:"Пермь",country:"Россия",region:"Приволжский",kinds:["tram","troll"],status:"published",by:"u4",created:Date.now()-864e5*200,published:Date.now()-864e5*198,desc:"Трамвай и троллейбус на правом и левом берегах Камы.",lat:58.01,lon:56.25},
+    {id:4,name:"Новый Уренгой",country:"Россия",region:"Уральский",kinds:["troll"],status:"pending",by:"u3",created:Date.now()-864e5*2,desc:"Предложена троллейбусная система.",lat:66.08,lon:76.63}
+  ];
+  const depots=[
+    {id:1,city:1,kind:"tram",name:"Трамвайное депо имени Апакова",closed:false,addr:"улица Шаболовка, 9",routes:"Т1, Т2, 5",desc:"Открыто в 1909 году как Замоскворецкий парк."},
+    {id:2,city:1,kind:"tram",name:"Краснопресненское депо",closed:false,addr:"улица Зорге, 15",routes:"10, 15, 21",desc:""},
+    {id:3,city:1,kind:"troll",name:"1-й троллейбусный парк",closed:true,addr:"Головановский переулок",routes:"—",desc:"Открыт в 1935 году, первый в СССР."},
+    {id:4,city:2,kind:"tram",name:"Трамвайный парк №3",closed:false,addr:"Лермонтовский проспект, 45",routes:"6, 40, 100",desc:""},
+    {id:5,city:2,kind:"troll",name:"Троллейбусный парк №1",closed:false,addr:"Кушелевская дорога",routes:"1, 3, 7",desc:""},
+    {id:6,city:3,kind:"tram",name:"Мотовилихинское депо",closed:false,addr:"улица Милиционера Власова",routes:"5, 8, 11, 12",desc:""},
+    {id:7,city:3,kind:"troll",name:"Троллейбусное депо",closed:false,addr:"улица Героев Хасана",routes:"1, 4, 5",desc:""}
+  ];
+  const models=[
+    {id:1,kind:"tram",name:"71-605 (КТМ-5М3)",man:"УКВЗ"},
+    {id:2,kind:"tram",name:"Tatra T3SU",man:"ČKD Tatra"},
+    {id:3,kind:"tram",name:"71-911ЕМ «Львёнок»",man:"БКМ"},
+    {id:4,kind:"tram",name:"71-623-00",man:"УКВЗ"},
+    {id:5,kind:"troll",name:"ЗиУ-682В-012 [В0А]",man:"ЗиУ"},
+    {id:6,kind:"troll",name:"БКМ 321",man:"БКМ"},
+    {id:7,kind:"troll",name:"МАЗ-203Т70",man:"МАЗ"},
+    {id:8,kind:"metro",name:"81-717.5М (МВМ)",man:"Метровагонмаш"},
+    {id:9,kind:"ebus",name:"КамАЗ-6282",man:"КамАЗ"}
+  ];
+  const vehicles=[];let vid=1;
+  const statuses=["operating","operating","operating","operating","stopped","withdrawn","scrapped","transferred","renumbered","unknown","modernized","never","plate"];
+  const purposes=["passenger","passenger","passenger","service","museum"];
+  [[1,1,1,1000],[1,2,2,1500],[2,4,1,3400],[2,4,2,2100],[3,6,3,2040],[3,6,1,500],[1,3,5,2100],[2,5,6,1500],[3,7,7,300]].forEach(([city,depot,model,base])=>{
+    for(let i=0;i<9;i++){
+      const st=statuses[(vid*3+i)%statuses.length];
+      vehicles.push({id:vid,city,depot,model,number:String(base+i),serial:String(10000+vid*37),built:String(1978+(vid*7)%46),
+        since:`0${(vid%9)+1}.20${10+(vid%15)}`,start:`20${10+(vid%15)}`,withdrawn:st==="withdrawn"||st==="scrapped"?`20${18+(vid%7)}`:"",
+        scrapped:st==="scrapped"?`20${20+(vid%5)}`:"",status:st,purpose:purposes[vid%purposes.length],
+        note:st==="transferred"?`До 05.20${15+(vid%8)} — другой город`:st==="renumbered"?`До 20${16+(vid%8)} — ${base+i+40}`:"",
+        history:st==="transferred"?"Передан в другой город.":""});
+      vid++;
+    }
+  });
+  const photos=[];const places=["Улица Пушкина","Проспект Мира","Кольцо «Улица Власова»","Электродепо","Станция «Сокол»","Набережная","Площадь Победы","Улица Шаболовка"];
+  for(let i=1;i<=22;i++){
+    const v=vehicles[(i*5)%vehicles.length];const c=cities.find(x=>x.id===v.city);
+    const st=i<=15?"published":i<=17?"conditional":i<=20?"queue":i===21?"held":"rejected";
+    const y=2024+(i%3),m=1+(i%12),d=1+(i%27);
+    photos.push({id:i,author:users[2+(i%3)].id,city:v.city,vehicle:v.id,bind:i%7===0?"secondary":"main",
+      url:svgPhoto(i,v.model<=4?"tram":"troll",v.number),route:i%3?String(1+(i%12)):"",place:places[i%places.length],
+      shot:shotText(y,m,d),y,m,d,angle:pick(["↖","↑","↗","←","→"]),note:i%4===0?"Первый день на линии после окраски.":"",
+      notAuthor:i%9===0,source:i%9===0?"Архив депо":"",license:"Copyright ©",status:st,views:rnd(20,1800),rating:rnd(-2,40),
+      exif:{ "Производитель камеры":pick(["Canon","Nikon","Apple","Sony"]),"Модель камеры":pick(["EOS 2000D","iPhone 14 Pro","D5600","α6400"]),"Выдержка":pick(["1/250 с","1/500 с","1/125 с"]),"ISO":pick([100,200,400,640]),"Фокусное расстояние":pick(["35 мм","50 мм","85 мм"])},
+      created:Date.now()-864e5*(23-i),published:st==="published"||st==="conditional"?Date.now()-864e5*(23-i)+36e5:null,
+      reasons:st==="rejected"?[7,15]:st==="held"?[10]:[],votes:[],comments:[]});
+  }
+  photos[3].comments=[{id:1,author:"u4",text:"Отличный кадр, свет удачный.",rating:5,created:Date.now()-864e5*3,parent:null},{id:2,author:"u5",text:"А что за маршрут?",rating:1,created:Date.now()-864e5*2,parent:null}];
+  photos[0].comments=[{id:3,author:"u3",text:"Классика!",rating:3,created:Date.now()-864e5*5,parent:null}];
+  const news=[
+    {id:1,kind:"city",city:3,text:"Доставлены первые два кузова трамваев БКМ Т701.",created:Date.now()-864e5*5,by:"u1"},
+    {id:2,kind:"city",city:1,text:"На маршрут Т2 вышли новые «Львята».",created:Date.now()-864e5*9,by:"u1"},
+    {id:3,kind:"site",city:null,text:"OpenTransportTable запущен. Города создают пользователи.",created:Date.now()-864e5*12,by:"u1"},
+    {id:4,kind:"city",city:2,text:"Обновлена контактная сеть на Лермонтовском.",created:Date.now()-864e5*15,by:"u1"}
+  ];
+  const galleries=[{id:1,city:1,title:"Москва — виды с высоты",desc:"Панорамы и съёмка с крыш.",by:"u1"},{id:2,city:3,title:"Пермь — инфраструктура",desc:"Пути, кольца, депо.",by:"u1"}];
+  return {users,cities,depots,models,vehicles,photos,news,galleries,journal:[],subs:[],changes:[{id:1,by:"u1",city:1,text:"Добавлено ТС № 1000",created:Date.now()-864e5*30}],ratings:{},cratings:{},seq:{city:5,depot:8,model:10,vehicle:vid,photo:23,news:5,gallery:3,comment:4}};
+}
+function load(){try{DB=JSON.parse(localStorage.getItem(DBKEY))||seed()}catch(e){DB=seed()}save()}
+function save(){try{localStorage.setItem(DBKEY,JSON.stringify(DB))}catch(e){toast("Хранилище переполнено — фото сохранено в памяти сессии","err")}}
+load();
+const U=id=>DB.users.find(u=>u.id===id);
+const me=()=>SESSION?U(SESSION):null;
+const isStaff=()=>{const u=me();return u&&(u.role==="owner"||u.role==="admin")};
+const canMod=()=>{const u=me();return u&&["owner","admin","photomod"].includes(u.role)};
+const city=id=>DB.cities.find(c=>c.id===+id);
+const veh=id=>DB.vehicles.find(v=>v.id===+id);
+const model=id=>DB.models.find(m=>m.id===+id);
+const depot=id=>DB.depots.find(d=>d.id===+id);
+const photo=id=>DB.photos.find(p=>p.id===+id);
+const pubPhotos=()=>DB.photos.filter(p=>["published","conditional"].includes(p.status));
+function roleBadge(r){return r==="owner"?" 👑":r==="admin"?" ⭐":r==="photomod"?" 📷":""}
+function statusBadge(s){return `<span class="status ${s}">${PSTATUS[s]||s}</span>`}
+/* ================= AUTH ================= */
+function login(id){SESSION=id;localStorage.setItem("ott_session",id);renderUserbox();toast("Вы вошли как "+U(id).username,"ok");go(location.hash||"#/")}
+function logout(){SESSION=null;localStorage.removeItem("ott_session");renderUserbox();go("#/");toast("Вы вышли")}
+SESSION=localStorage.getItem("ott_session");if(SESSION&&!U(SESSION))SESSION=null;
+window.logout=logout;
+/* ================= SUPABASE LIVE (optional) ================= */
+async function tryLive(){
+  if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY||CFG.SUPABASE_URL.includes("YOURPROJECT"))return;
+  try{
+    await new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s);setTimeout(rej,6000)});
+    const sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY);
+    const t=await Promise.race([sb.from("cities").select("id,name,status").limit(1),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),5000))]);
+    if(t.error)throw t.error;
+    LIVE=sb;toast("Подключено к Supabase (живой режим)","ok");
+  }catch(e){LIVE=null;toast("Supabase недоступен — работаю в демо-режиме","err")}
+  renderUserbox();
+}
+/* ================= LAYOUT ================= */
+function renderUserbox(){
+  const u=me();
+  $("#userbox").innerHTML=`<span class="modebadge ${LIVE?"live":""}">${LIVE?"● Supabase":"● Демо"}</span>`+(u?
+    `<a href="#/user/${u.id}"><b>${esc(u.username)}</b></a>${roleBadge(u.role)} · <a href="#/lk">Кабинет</a> · <a href="#/upload">Загрузить фото</a>${canMod()?' · <a href="#/queue">Очередь</a>':""}${isStaff()?' · <a href="#/citymod">Города</a>':""} · <a href="#" onclick="logout();return false">Выход</a>`:
+    `<a href="#/login">Войти</a> · <a href="#/register">Регистрация</a>`);
+}
+function buildMenu(){
+  const km=KINDS.map(([k,n])=>`<li><a href="#/models?t=${k}">${n}</a></li>`).join("");
+  const cm=KINDS.map(([k,n])=>`<li><a href="#/cities?t=${k}">${n}</a></li>`).join("");
+  $("#menu").innerHTML=`
+  <li><a href="#/cities">База вагонов и ТС ▾</a><ul><li><a href="#/models">Модели ▸</a><ul>${km}</ul></li><li><a href="#/cities">Города и системы ▸</a><ul>${cm}</ul></li><li><a href="#/cities">Страны и регионы</a></li><li><a href="#/changes">Изменения в базе</a></li></ul></li>
+  <li><a href="#/news">Дополнительно ▾</a><ul><li><a href="#/news">Новости и хронология</a></li><li><a href="#/galleries">Разные фотогалереи</a></li><li><a href="#/news?site=1">Новости сайта</a></li><li><a href="#/admin">Редколлегия</a></li></ul></li>
+  <li><a href="#/updates">Обновления ▾</a><ul><li><a href="#/updates">Новые фотографии</a></li><li><a href="#/top">Топ за 24 часа</a></li></ul></li>
+  <li><a href="#/rules">Помощь ▾</a><ul><li><a href="#/rules">Правила сайта</a></li><li><a href="#/rules?p=pub">Критерии отбора фото</a></li><li><a href="#/rules?p=reasons">Замечания к фото</a></li><li><a href="#/rules?p=index">Индекс загрузки</a></li></ul></li>
+  <li><a href="#/search">Поиск ▾</a><ul><li><a href="#/search?t=photos">Фотографии</a></li><li><a href="#/search?t=vehicles">ТС</a></li><li><a href="#/search?t=comments">Комментарии</a></li><li><a href="#/search?t=authors">Авторы</a></li></ul></li>
+  <li><a href="#/upload">Загрузить фото</a></li>`;
+  document.querySelectorAll(".menu>li>a").forEach(a=>a.addEventListener("click",e=>{if(innerWidth<860){e.preventDefault();a.parentElement.classList.toggle("open")}}));
+  $("#footer").innerHTML=`<a href="#/">Главная</a> · <a href="#/rules">Правила</a> · <a href="#/admin">Редколлегия</a> · <a href="#" id="darktoggle">Тёмная тема</a> · <a href="#/lk?tab=connect">Подключение</a><br>© OpenTransportTable и авторы материалов, 2026. Использование фотографий допускается только с разрешения их авторов.`;
+  if(localStorage.getItem("ott_dark")==="1")document.body.classList.add("dark");
+  $("#darktoggle").onclick=e=>{e.preventDefault();document.body.classList.toggle("dark");localStorage.setItem("ott_dark",document.body.classList.contains("dark")?"1":"0")};
+}
+/* ================= HELPERS ================= */
+function photoCap(p){const v=veh(p.vehicle),c=city(p.city);if(!v)return esc(c?c.name:"");return `<b>${esc(c.name)}</b>, ${esc(model(v.model).name)} № <b>${esc(v.number)}</b>${p.route?` — маршрут <b>${esc(p.route)}</b>`:""}`}
+function thumb(p,extra){return `<div class="thumb"><a href="#/photo/${p.id}"><img loading="lazy" src="${p.url}" alt=""></a><div class="cap">${photoCap(p)}</div>${p.place?`<div>${esc(p.place)}</div>`:""}<div>${esc(p.shot)}</div><div>Автор: <a href="#/user/${p.author}">${esc(U(p.author).username)}</a></div><div class="counters small">👁 ${p.views} · 💬 ${p.comments.length}${p.rating?` · <span class="rate${p.rating<0?" neg":""}">${p.rating>0?"+":""}${p.rating}</span>`:""}${extra||""}</div></div>`}
+function pager(total,page,size,base){const n=Math.max(1,Math.ceil(total/size));if(n<=1)return"";let h='<div class="pager">';const L=p=>p===page?`<b>${p}</b>`:`<a href="${base}&page=${p}">${p}</a>`;h+=L(1);if(page>3)h+=" … ";for(let p=Math.max(2,page-1);p<=Math.min(n-1,page+1);p++)h+=L(p);if(page<n-2)h+=" … ";if(n>1)h+=L(n);return h+"</div>"}
+function parseHash(){const h=location.hash.slice(2)||"";const [path,qs]=h.split("?");const parts=path.split("/").filter(Boolean);const q={};new URLSearchParams(qs||"").forEach((v,k)=>q[k]=v);return {page:parts[0]||"home",id:parts[1],q}}
+function go(h){location.hash=h}
+window.go=go;
+/* ================= PAGES ================= */
+const P={};
+P.home=()=>{
+  const since=Date.now()-864e5;
+  const recent=pubPhotos().sort((a,b)=>b.published-a.published).slice(0,18);
+  const top=pubPhotos().filter(p=>p.published>since).sort((a,b)=>b.views-a.views).slice(0,8);
+  const added={};pubPhotos().filter(p=>p.published>since).forEach(p=>{const n=city(p.city).name;added[n]=(added[n]||0)+1});
+  const byCountry={};DB.cities.filter(c=>c.status==="published").forEach(c=>{(byCountry[c.country]||=[]).push(c)});
+  const cn=DB.news.filter(n=>n.kind==="city").sort((a,b)=>b.created-a.created).slice(0,8);
+  const sn=DB.news.filter(n=>n.kind==="site").sort((a,b)=>b.created-a.created).slice(0,4);
+  return `<div class="kpi"><div><b>${pubPhotos().length}</b>фотографий</div><div><b>${DB.vehicles.length}</b>единиц ПС</div><div><b>${DB.cities.filter(c=>c.status==="published").length}</b>городов</div><div><b>${DB.users.length}</b>участников</div></div>
+  <div class="grid2"><div class="side"><h4>Популярные за 24 часа</h4>${top.map((p,i)=>`<div class="small" style="margin:5px 0">${i+1}. <a href="#/photo/${p.id}">${photoCap(p)}</a> · 👁 ${p.views}</div>`).join("")||'<div class="muted">Пока пусто</div>'}
+  <h4>Поиск подвижного состава</h4><form class="box" onsubmit="go('#/list?q='+encodeURIComponent(this.n.value));return false"><input name="n" placeholder="Бортовой номер"> <button class="btn">Найти</button></form>
+  <h4>Новости сайта</h4>${sn.map(n=>`<div class="small" style="margin:6px 0"><b>${fmtD(n.created)}</b><br>${esc(n.text)}</div>`).join("")}</div>
+  <div class="col"><h4>Недавно добавленные фото</h4><div class="thumbs">${recent.map(p=>thumb(p)).join("")}</div>
+  <h4>Новости ГЭТ</h4>${cn.map(n=>`<div style="margin:7px 0"><b><a href="#/city/${n.city}">${esc(city(n.city).name)}</a></b>, <b>${fmtD(n.created)}</b><br>${esc(n.text)}</div>`).join("")}
+  <h4>Добавлено за 24 часа</h4><div class="small">${Object.entries(added).map(([c,n])=>`<b>${esc(c)}</b>: +${n}`).join(" · ")||"—"}</div></div></div>
+  <h4>Регионы, города и системы</h4><div class="country-cols">${Object.entries(byCountry).map(([c,cs])=>`<h4>${esc(c)}</h4>${cs.map(x=>`<div><a href="#/city/${x.id}">${esc(x.name)}</a></div>`).join("")}`).join("")}</div>`;
+};
+P.cities=(q)=>{
+  const countries=[...new Set(DB.cities.map(c=>c.country))].sort();
+  const mine=SESSION?DB.cities.filter(c=>c.by===SESSION):[];
+  const list=DB.cities.filter(c=>c.status==="published"&&(!q.t||c.kinds.includes(q.t)));
+  const byR={};list.forEach(c=>{(byR[c.region||"—"]||=[]).push(c)});
+  return `<h1>Список городов по регионам</h1>
+  <div class="box">Нет нужного города? <a href="#" onclick="openCityForm();return false"><b>Создать свой город</b></a> — после модерации он будет опубликован для всех.</div>
+  ${q.t?`<div class="crumbs">Вид транспорта: <b>${kindName(q.t)}</b></div>`:""}
+  ${Object.entries(byR).map(([r,cs])=>`<h4>${esc(r)}</h4>${cs.map(c=>`<div style="margin:4px 0"><a href="#/city/${c.id}"><b>${esc(c.name)}</b></a> <span class="small muted">${c.kinds.map(kindName).join(", ")} · добавил ${esc(U(c.by).username)}</span></div>`).join("")}`).join("")||'<div class="muted">Опубликованных городов пока нет.</div>'}
+  ${mine.length?`<h4>Мои города</h4><table class="data"><tr><th>Город</th><th>Статус</th></tr>${mine.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.status==="published"?"Опубликован":c.status==="pending"?"На модерации":"Отклонён"+(c.reason?": "+esc(c.reason):"")}</td></tr>`).join("")}</table>`:""}`;
+};
+window.openCityForm=function(pre){
+  if(!SESSION){toast("Войдите, чтобы создать город","err");go("#/login");return}
+  openDrawer(`<h2>Создание города</h2>
+  <div class="formrow"><label>Название *</label><input id="c_name" size="34"></div>
+  <div class="formrow"><label>Страна *</label><input id="c_country" value="Россия" size="34"></div>
+  <div class="formrow"><label>Регион / область</label><input id="c_region" size="34"></div>
+  <div class="formrow"><label>Виды транспорта *</label>${KINDS.map(([k,n])=>`<label><input type="checkbox" class="c_kind chk" value="${k}"> ${n}</label>`).join("")}</div>
+  <div class="formrow"><label>Описание</label><textarea id="c_desc" rows="4" cols="44"></textarea></div>
+  <div class="formrow"><label>Координаты</label><input id="c_lat" size="9" placeholder="широта"> <input id="c_lon" size="9" placeholder="долгота"></div>
+  <button class="btn primary" onclick="submitCity()">Отправить на модерацию</button>
+  <div class="small muted" style="margin-top:8px">Город появится в общих списках только после одобрения администрацией.</div>`);
+};
+window.submitCity=function(){
+  const kinds=[...document.querySelectorAll(".c_kind:checked")].map(x=>x.value);
+  const name=$("#c_name").value.trim();
+  if(!name||!kinds.length)return toast("Укажите название и хотя бы один вид транспорта","err");
+  const c={id:DB.seq.city++,name,country:$("#c_country").value.trim()||"Россия",region:$("#c_region").value.trim(),kinds,desc:$("#c_desc").value.trim(),lat:parseFloat($("#c_lat").value)||null,lon:parseFloat($("#c_lon").value)||null,status:"pending",by:SESSION,created:Date.now()};
+  DB.cities.push(c);save();closeDrawer();toast("Город отправлен на модерацию","ok");go("#/lk?tab=cities");
+};
+P.city=(id)=>{
+  const c=city(id);if(!c)return '<div class="flash err">Город не найден</div>';
+  const ds=DB.depots.filter(d=>d.city===c.id);
+  const news=DB.news.filter(n=>n.kind==="city"&&n.city===c.id).sort((a,b)=>b.created-a.created);
+  const gals=DB.galleries.filter(g=>g.city===c.id);
+  const photos=pubPhotos().filter(p=>p.city===c.id).sort((a,b)=>b.published-a.published).slice(0,12);
+  const cnt={};pubPhotos().filter(p=>p.city===c.id).forEach(p=>cnt[p.author]=(cnt[p.author]||0)+1);
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const titles={tram:"Трамвайные предприятия",troll:"Троллейбусные предприятия",metro:"Предприятия метрополитена",ebus:"Предприятия электробусов"};
+  return `<div class="crumbs"><a href="#/cities">${esc(c.country)}</a> → ${esc(c.name)}</div><h1>${esc(c.name)}</h1>
+  ${c.status!=="published"?`<div class="flash err">Статус: ${c.status==="pending"?"ожидает модерации":"отклонён"}${c.reason?" ("+esc(c.reason)+")":""}. ${isStaff()?'<a href="#/citymod">К модерации</a>':""}</div>`:""}
+  ${c.desc?`<div class="box">${esc(c.desc)}</div>`:""}
+  <div class="grid2"><div class="col">
+  <h4>Хронология</h4>${news.map(n=>`<div style="margin:6px 0"><b>${fmtD(n.created)}</b> — ${esc(n.text)}</div>`).join("")||'<div class="muted">Записей нет</div>'}
+  ${c.kinds.map(k=>`<h4>${titles[k]||kindName(k)+" — предприятия"}</h4><div class="small" style="margin-bottom:5px"><a href="#/list?city=${c.id}&t=${k}">Список подвижного состава</a> · <a href="#/models?t=${k}">Список моделей</a></div>${ds.filter(d=>d.kind===k).map(d=>`<div class="depot"><span class="mark ${d.closed?"closed":""}">${d.closed?"×":"•"}</span> <b>${esc(d.name)}</b>${d.desc?`<div class="small">${esc(d.desc)}</div>`:""}${d.addr?`<div class="small">Адрес: <b>${esc(d.addr)}</b></div>`:""}${d.routes?`<div class="small">Маршруты: ${esc(d.routes)}</div>`:""}<div class="small"><a href="#/list?city=${c.id}&depot=${d.id}">Составы</a>${isStaff()?` · <a href="#" onclick="editDepot(${d.id});return false">править</a>`:""}</div></div>`).join("")||'<div class="muted small">Предприятия не добавлены</div>'}${isStaff()?`<div class="small" style="margin:5px 0"><a href="#" onclick="editDepot(0,${c.id},'${k}');return false">+ добавить предприятие</a></div>`:""}`).join("")}
+  <h4>Фотогалереи</h4>${gals.map(g=>`<div><a href="#/gallery/${g.id}">${esc(g.title)}</a></div>`).join("")||'<div class="muted small">Галерей нет</div>'}
+  <h4>Последние фотографии</h4><div class="thumbs">${photos.map(p=>thumb(p)).join("")||'<div class="muted">Нет фото</div>'}</div>
+  </div><div class="side">
+  <h4>Быстрый поиск ТС</h4><form class="box" onsubmit="go('#/list?city=${c.id}&q='+encodeURIComponent(this.n.value));return false"><input name="n" placeholder="Бортовой номер"> <button class="btn">Найти</button></form>
+  <h4>Активные фотографы города</h4>${top.map(([uid,n],i)=>`<div>${i+1}-е место: <b><a href="#/user/${uid}">${esc(U(uid).username)}</a></b> — ${n} фото</div>`).join("")||'<div class="muted">Нет данных</div>'}
+  <div class="small muted" style="margin-top:9px">Город добавил: ${esc(U(c.by).username)}${c.published?`<br>Опубликован ${fmtD(c.published)}`:""}</div>
+  </div></div>`;
+};
+window.editDepot=function(id,cityId,kind){
+  const d=id?depot(id):{city:cityId,kind,name:"",closed:false,addr:"",routes:"",desc:""};
+  openDrawer(`<h2>${id?"Редактировать":"Добавить"} предприятие</h2>
+  <div class="formrow"><label>Название</label><input id="d_name" value="${esc(d.name)}" size="38"></div>
+  <div class="formrow"><label>Вид</label><select id="d_kind">${KINDS.map(([k,n])=>`<option value="${k}" ${d.kind===k?"selected":""}>${n}</option>`).join("")}</select></div>
+  <div class="formrow"><label>Адрес</label><input id="d_addr" value="${esc(d.addr)}" size="38"></div>
+  <div class="formrow"><label>Маршруты</label><input id="d_routes" value="${esc(d.routes)}" size="38"></div>
+  <div class="formrow"><label>Описание</label><textarea id="d_desc" rows="3" cols="42">${esc(d.desc)}</textarea></div>
+  <div class="formrow"><label><input type="checkbox" id="d_closed" class="chk" ${d.closed?"checked":""}> закрыто</label></div>
+  <button class="btn primary" onclick="saveDepot(${id||0},${d.city})">Сохранить</button>`);
+};
+window.saveDepot=function(id,cityId){
+  const data={city:cityId,kind:$("#d_kind").value,name:$("#d_name").value.trim(),addr:$("#d_addr").value,routes:$("#d_routes").value,desc:$("#d_desc").value,closed:$("#d_closed").checked};
+  if(!data.name)return toast("Укажите название","err");
+  if(id){Object.assign(depot(id),data)}else{DB.depots.push({id:DB.seq.depot++,...data})}
+  DB.changes.unshift({id:Date.now(),by:SESSION,city:cityId,text:(id?"Изменено":"Добавлено")+" предприятие «"+data.name+"»",created:Date.now()});
+  save();closeDrawer();toast("Сохранено","ok");render();
+};
+P.list=(q)=>{
+  const page=+q.page||1,size=100,sort=q.sort||"number",show=q.show||"split",purpose=q.purpose||"any";
+  let rows=DB.vehicles.filter(v=>(!q.city||v.city===+q.city)&&(!q.depot||v.depot===+q.depot)&&(!q.model||v.model===+q.model)&&(!q.t||model(v.model).kind===q.t)&&(purpose==="any"||v.purpose===purpose)&&(!q.q||v.number.toLowerCase().includes(q.q.toLowerCase())));
+  const inactive=["scrapped","transferred","renumbered","modernized","plate","unknown"];
+  const sorters={number:(a,b)=>a.number.localeCompare(b.number,undefined,{numeric:true}),built:(a,b)=>(a.built||"").localeCompare(b.built),since:(a,b)=>(a.since||"").localeCompare(b.since),withdrawn:(a,b)=>(a.withdrawn||"").localeCompare(b.withdrawn),note:(a,b)=>(a.note||"").localeCompare(b.note||"")};
+  rows.sort(sorters[sort]||sorters.number);
+  const total=rows.length;const slice=rows.slice((page-1)*size,page*size);
+  const active=slice.filter(v=>!inactive.includes(v.status)),dead=slice.filter(v=>inactive.includes(v.status));
+  const c=q.city?city(q.city):null;const m=q.model?model(q.model):null;
+  const sub=[c?c.name:"",m?m.name:"",q.t?kindName(q.t).toLowerCase():""].filter(Boolean).join(", ");
+  const base=`#/list?city=${q.city||""}&depot=${q.depot||""}&model=${q.model||""}&t=${q.t||""}&purpose=${purpose}&sort=${sort}&show=${show}&q=${q.q||""}`;
+  const cols=["№","Модель","Зав.№","Постр.","С...","Нач.раб.","Отставл.","По...","Депо/Парк","Примечание"];
+  const table=rs=>`<table class="data"><tr>${isStaff()?'<th><input type="checkbox" class="chk" onclick="bulkAll(this)"></th>':""}${cols.map(x=>`<th>${x}</th>`).join("")}${isStaff()?"<th></th>":""}</tr>${rs.map(v=>`<tr class="st-${v.status}">${isStaff()?`<td><input type="checkbox" class="chk bulk" value="${v.id}"></td>`:""}<td><a href="#/vehicle/${v.id}"><b>${esc(v.number)}</b></a></td><td><a href="#/model/${v.model}">${esc(model(v.model).name)}</a></td><td>${esc(v.serial)}</td><td>${esc(v.built)}</td><td>${esc(v.since)}</td><td>${esc(v.start)}</td><td>${esc(v.withdrawn)}</td><td>${esc(v.scrapped)}</td><td>${esc(depot(v.depot)?depot(v.depot).name:"")}</td><td class="small">${esc(v.note)}</td>${isStaff()?`<td class="small"><a href="#" onclick="editVehicle(${v.id});return false">✎</a> <a href="#" onclick="delVehicle(${v.id});return false" style="color:var(--signal)">✕</a></td>`:""}</tr>`).join("")}</table>`;
+  const saved=JSON.parse(localStorage.getItem("ott_views")||"[]");
+  return `<h1>Список подвижного состава</h1>${sub?`<h2>${esc(sub)}</h2>`:""}
+  <div class="toolbar"><input id="lq" placeholder="Поиск по номеру" value="${esc(q.q||"")}" onkeydown="if(event.key==='Enter')go('#/list?city=${q.city||""}&q='+encodeURIComponent(this.value))">
+  <select onchange="go('${base}&purpose='+this.value)">${["any","passenger","service","museum"].map(p=>`<option value="${p}" ${purpose===p?"selected":""}>${{any:"любое назначение",passenger:"пассажирские",service:"служебные",museum:"музейные"}[p]}</option>`).join("")}</select>
+  <select onchange="go('${base}&sort='+this.value)">${Object.entries({number:"по номеру",built:"по постройке",since:"по поступлению",withdrawn:"по выбытию",note:"по примечанию"}).map(([k,n])=>`<option value="${k}" ${sort===k?"selected":""}>${n}</option>`).join("")}</select>
+  <select onchange="go('${base}&show='+this.value)">${Object.entries({split:"списанные отдельно",all:"всё в одной",active:"только действующие"}).map(([k,n])=>`<option value="${k}" ${show===k?"selected":""}>${n}</option>`).join("")}</select>
+  <button class="btn" onclick="saveView('${esc(base)}')">💾 Сохранить вид</button>
+  ${isStaff()?`<button class="btn primary" onclick="editVehicle(0,${q.city||0})">+ ТС</button><button class="btn danger" onclick="bulkDelete()">Удалить выбранные</button>`:""}
+  </div>
+  ${saved.length?`<div class="small muted">Сохранённые виды: ${saved.map((s,i)=>`<a href="${s.url}">${esc(s.name)}</a> <a href="#" onclick="delView(${i});return false" style="color:var(--signal)">✕</a>`).join(" · ")}</div>`:""}
+  ${pager(total,page,size,base)}
+  ${show==="split"?table(active)+(dead.length?`<h4>Списанные, переданные и модернизированные ТС</h4>${table(dead)}`:""):show==="active"?table(active):table(slice)}
+  <div class="small muted">Показано записей: ${slice.length} из ${total}</div>${pager(total,page,size,base)}
+  <h4>Цветовые обозначения</h4><div class="legend">${Object.entries(VSTATUS).map(([k,n])=>`<span class="st-${k}">${n}</span>`).join("")}</div>
+  ${!isStaff()?`<div class="box"><a href="#/lk?tab=subs">Предложить дополнения к базе</a></div>`:""}`;
+};
+window.saveView=function(url){const name=prompt("Название вида:");if(!name)return;const v=JSON.parse(localStorage.getItem("ott_views")||"[]");v.push({name,url});localStorage.setItem("ott_views",JSON.stringify(v));toast("Вид сохранён","ok");render()};
+window.delView=function(i){const v=JSON.parse(localStorage.getItem("ott_views")||"[]");v.splice(i,1);localStorage.setItem("ott_views",JSON.stringify(v));render()};
+window.bulkAll=function(el){document.querySelectorAll(".bulk").forEach(c=>c.checked=el.checked)};
+window.bulkDelete=function(){const ids=[...document.querySelectorAll(".bulk:checked")].map(c=>+c.value);if(!ids.length)return toast("Ничего не выбрано","err");const removed=DB.vehicles.filter(v=>ids.includes(v.id));DB.vehicles=DB.vehicles.filter(v=>!ids.includes(v.id));save();render();toast(`Удалено ТС: ${ids.length}`,"err",()=>{DB.vehicles.push(...removed);save();render()})};
+window.delVehicle=function(id){const v=veh(id);DB.vehicles=DB.vehicles.filter(x=>x.id!==id);save();render();toast("ТС № "+v.number+" удалено","err",()=>{DB.vehicles.push(v);save();render()})};
+window.editVehicle=function(id,cityId){
+  if(!isStaff())return toast("Только администрация","err");
+  const v=id?veh(id):{city:cityId||DB.cities.find(c=>c.status==="published").id,depot:null,model:DB.models[0].id,number:"",serial:"",built:"",since:"",start:"",withdrawn:"",scrapped:"",status:"operating",purpose:"passenger",note:"",history:""};
+  openDrawer(`<h2>${id?"Редактировать ТС":"Добавить ТС"}</h2>
+  <div class="formrow"><label>Город</label><select id="v_city">${DB.cities.filter(c=>c.status==="published").map(c=>`<option value="${c.id}" ${v.city===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></div>
+  <div class="formrow"><label>Депо</label><select id="v_depot">${DB.depots.map(d=>`<option value="${d.id}" ${v.depot===d.id?"selected":""}>${esc(d.name)}</option>`).join("")}</select></div>
+  <div class="formrow"><label>Модель</label><select id="v_model">${DB.models.map(m=>`<option value="${m.id}" ${v.model===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}</select></div>
+  <div class="formrow"><label>Бортовой №</label><input id="v_number" value="${esc(v.number)}" size="12"></div>
+  <div class="formrow"><label>Зав.№ / Построен / С... / Нач.раб.</label><input id="v_serial" value="${esc(v.serial)}" size="8"> <input id="v_built" value="${esc(v.built)}" size="8"> <input id="v_since" value="${esc(v.since)}" size="9"> <input id="v_start" value="${esc(v.start)}" size="9"></div>
+  <div class="formrow"><label>Отставл. / Списан</label><input id="v_withdrawn" value="${esc(v.withdrawn)}" size="9"> <input id="v_scrapped" value="${esc(v.scrapped)}" size="9"></div>
+  <div class="formrow"><label>Статус</label><select id="v_status">${Object.entries(VSTATUS).map(([k,n])=>`<option value="${k}" ${v.status===k?"selected":""}>${n}</option>`).join("")}</select></div>
+  <div class="formrow"><label>Назначение</label><select id="v_purpose">${["passenger","service","museum"].map(p=>`<option value="${p}" ${v.purpose===p?"selected":""}>${{passenger:"Пассажирский",service:"Служебный",museum:"Музейный"}[p]}</option>`).join("")}</select></div>
+  <div class="formrow"><label>Примечание</label><input id="v_note" value="${esc(v.note)}" size="42"></div>
+  <button class="btn primary" onclick="saveVehicle(${id||0})">Сохранить</button>`);
+};
+window.saveVehicle=function(id){
+  const data={city:+$("#v_city").value,depot:+$("#v_depot").value,model:+$("#v_model").value,number:$("#v_number").value.trim(),serial:$("#v_serial").value,built:$("#v_built").value,since:$("#v_since").value,start:$("#v_start").value,withdrawn:$("#v_withdrawn").value,scrapped:$("#v_scrapped").value,status:$("#v_status").value,purpose:$("#v_purpose").value,note:$("#v_note").value,history:""};
+  if(!data.number)return toast("Укажите номер","err");
+  if(id){Object.assign(veh(id),data)}else{DB.vehicles.push({id:DB.seq.vehicle++,...data})}
+  DB.changes.unshift({id:Date.now(),by:SESSION,city:data.city,text:(id?"Изменено":"Добавлено")+" ТС № "+data.number,created:Date.now()});
+  save();closeDrawer();toast("Сохранено","ok");render();
+};
+P.vehicle=(id)=>{
+  const v=veh(id);if(!v)return '<div class="flash err">ТС не найдено</div>';
+  const c=city(v.city),m=model(v.model),d=depot(v.depot);
+  const all=pubPhotos().filter(p=>p.vehicle===v.id);
+  const mains=all.filter(p=>p.bind==="main"),sec=all.filter(p=>p.bind==="secondary");
+  const byYear={};mains.forEach(p=>{(byYear[p.y]||=[]).push(p)});
+  return `<h1>${esc(c.name)}, ${esc(m.name)} № ${esc(v.number)}</h1>
+  <table class="data" style="max-width:660px">
+  <tr><td>Город:</td><td><b><a href="#/city/${c.id}">${esc(c.name)}</a></b></td></tr>
+  <tr><td>Депо/Парк:</td><td><b>${esc(d?d.name:"")}</b></td></tr>
+  <tr><td>Модель:</td><td><b><a href="#/model/${m.id}">${esc(m.name)}</a></b></td></tr>
+  <tr><td>Построен:</td><td><b>${esc(v.built)}</b></td></tr>
+  <tr><td>Заводской №:</td><td><b>${esc(v.serial)}</b></td></tr>
+  <tr><td>Текущее состояние:</td><td><span class="st-${v.status}" style="padding:1px 7px;border-radius:3px">${VSTATUS[v.status]}</span></td></tr>
+  <tr><td>Назначение:</td><td>${{passenger:"Пассажирский",service:"Служебный",museum:"Музейный"}[v.purpose]}</td></tr>
+  ${v.note?`<tr><td>Примечание:</td><td class="small">${esc(v.note)}</td></tr>`:""}</table>
+  ${sec.length?`<div class="small">Второстепенные фото (${sec.length}): <a href="#" onclick="document.getElementById('sec').style.display='flex';return false">показывать</a></div><div class="thumbs" id="sec" style="display:none">${sec.map(p=>thumb(p)).join("")}</div>`:""}
+  <h4>Фотографии</h4>${Object.keys(byYear).sort((a,b)=>b-a).map(y=>`<h4>${y}</h4><div class="thumbs">${byYear[y].map(p=>thumb(p)).join("")}</div>`).join("")||'<div class="muted">Фотографий нет</div>'}
+  <h4>Списки подвижного состава</h4><div class="small"><a href="#/list?city=${c.id}&depot=${v.depot||""}&model=${m.id}">${esc(c.name)} → ${esc(d?d.name:"")} → ${esc(m.name)}</a><br><a href="#/list?city=${c.id}&model=${m.id}">${esc(c.name)} → ${esc(m.name)}</a><br><a href="#/list?model=${m.id}">${esc(m.name)} (все города)</a></div>`;
+};
+P.models=(q)=>{
+  const t=q.t||"tram";const ms=DB.models.filter(m=>m.kind===t);
+  return `<h1>Модели — ${kindName(t)}</h1><div class="filters">${KINDS.map(([k,n])=>k===t?`<b>${n}</b>`:`<a href="#/models?t=${k}">${n}</a>`).join(" · ")}</div>
+  <table class="data" style="max-width:720px"><tr><th>Модель</th><th>Производитель</th><th>Кол-во ТС</th></tr>${ms.map(m=>`<tr><td><a href="#/model/${m.id}">${esc(m.name)}</a></td><td>${esc(m.man)}</td><td>${DB.vehicles.filter(v=>v.model===m.id).length}</td></tr>`).join("")||'<tr><td colspan="3" class="muted">Моделей нет</td></tr>'}</table>
+  ${isStaff()?`<div class="box"><a href="#" onclick="addModel('${t}');return false">+ Добавить модель</a></div>`:""}`;
+};
+window.addModel=function(t){const name=prompt("Название модели:");if(!name)return;const man=prompt("Производитель:")||"";DB.models.push({id:DB.seq.model++,kind:t,name,man});save();toast("Модель добавлена","ok");render()};
+P.model=(id)=>{
+  const m=model(id);if(!m)return '<div class="flash err">Модель не найдена</div>';
+  const vs=DB.vehicles.filter(v=>v.model===m.id);
+  const groups={passenger:{},service:{},museum:{}};
+  vs.forEach(v=>{const g=groups[v.purpose]||groups.passenger;const cn=city(v.city).country;const cnm=city(v.city).name;(g[cn]||={})[cnm]||={total:0,active:0,id:v.city};g[cn][cnm].total++;if(v.status==="operating")g[cn][cnm].active++});
+  const sect=(title,g)=>{const cs=Object.keys(g);if(!cs.length)return"";let tot=0,act=0;const rows=cs.sort().map(cn=>{let ct=0,ca=0;const cities=Object.entries(g[cn]).map(([nm,v])=>{ct+=v.total;ca+=v.active;return `<tr><td style="padding-left:24px"><a href="#/list?city=${v.id}&model=${m.id}">${esc(nm)}</a></td><td>${v.total} / ${v.active}</td></tr>`}).join("");tot+=ct;act+=ca;return `<tr><th>${esc(cn)}</th><th>${ct} / ${ca}</th></tr>${cities}`}).join("");return `<h4>${title}</h4><table class="data" style="max-width:440px"><tr><th>Город</th><th>Кол-во</th></tr>${rows}<tr><th>Всего</th><th>${tot} / ${act}</th></tr></table>`};
+  return `<h1>${esc(m.name)}</h1><div class="muted">${esc(m.man)}</div><div class="small" style="margin:6px 0"><a href="#/models?t=${m.kind}">К списку моделей</a> · <a href="#/list?model=${m.id}">Список подвижного состава</a></div>
+  <h2>Эксплуатация в городах</h2><div class="small muted">Через косую черту — всего ПС / только действующего.</div>
+  ${sect("Как линейный ПС",groups.passenger)}${sect("Как служебный ПС",groups.service)}${sect("Как музейный ПС",groups.museum)}`;
+};
+P.photo=(id)=>{
+  const p=photo(id);if(!p)return '<div class="flash err">Фото не найдено</div>';
+  const v=veh(p.vehicle),c=city(p.city),m=v?model(v.model):null,d=v?depot(v.depot):null;
+  const visible=["published","conditional"].includes(p.status);
+  if(visible){p.views++;save()}
+  const u=me();
+  const reasons=(p.reasons||[]).map(r=>REMARKS[r]||r);
+  const cityPhotos=pubPhotos().filter(x=>x.city===p.city).sort((a,b)=>a.published-b.published);
+  const idx=cityPhotos.findIndex(x=>x.id===p.id);
+  const prev=cityPhotos[idx-1],next=cityPhotos[idx+1];
+  const myRate=u?(DB.ratings[p.id+"_"+u.id]||0):0;
+  const voters=Object.entries(DB.ratings).filter(([k])=>k.startsWith(p.id+"_")).map(([k,val])=>({u:U(k.split("_")[1]),val}));
+  return `${!visible?`<div class="flash err">${statusBadge(p.status)} ${reasons.length?`<br>Замечания: <b>${reasons.map(esc).join("; ")}</b>`:""} ${canMod()&&p.status==="queue"?`· <a href="#/review/${p.id}">Рассмотреть</a>`:""}</div>`:""}
+  ${u&&p.author===u.id&&p.status==="held"?`<div class="box">Фото задержано. <a href="#/upload?fix=${p.id}">Исправить и вернуть в очередь</a> · <a href="#" onclick="refuseHold(${p.id});return false">Отказаться (−1 к индексу)</a></div>`:""}
+  ${u&&p.author===u.id&&p.status==="rejected"?`<div class="box"><a href="#" onclick="requestReview(${p.id});return false">Подать заявку на пересмотр</a></div>`:""}
+  <div class="photo-main"><span class="photo-nav" ${prev?`onclick="go('#/photo/${prev.id}')"`:'style="opacity:.25"'}>‹</span><img src="${p.url}" alt=""><span class="photo-nav" ${next?`onclick="go('#/photo/${next.id}')"`:'style="opacity:.25"'}>›</span></div>
+  <div class="caption">${photoCap(p)}</div><div><b>${esc(p.place)}</b></div>
+  <div>Автор: <b><a href="#/user/${p.author}">${esc(U(p.author).username)}</a></b>${roleBadge(U(p.author).role)} · Дата: <b>${esc(p.shot)}</b></div>
+  ${p.note?`<div class="small">${esc(p.note)}</div>`:""}
+  <div class="grid2"><div class="col"><h4>Статистика</h4><div>Лицензия: <b>${esc(p.license)}</b>${p.notAuthor?` · Источник: ${esc(p.source)}`:""}</div><div>Опубликовано <b>${p.published?fmtDT(p.published):"—"}</b></div><div>Просмотров — <b>${p.views}</b></div>
+  <h4>Оценка</h4><div>Рейтинг: <b class="rate${p.rating<0?" neg":""}">${p.rating>0?"+":""}${p.rating}</b>
+  ${u&&p.author!==u.id&&visible?` <button class="btn ${myRate===1?"ok":""}" onclick="ratePhoto(${p.id},1)">+1</button> <button class="btn ${myRate===-1?"danger":""}" onclick="ratePhoto(${p.id},-1)">−1</button>`:""}</div>
+  <div class="small">${voters.map(x=>`${esc(x.u.username)} ${x.val>0?"+1":"−1"}`).join(" · ")}</div></div>
+  <div class="col">${v?`<h4><a href="#/vehicle/${v.id}">${esc(c.name)}, ${esc(m.name)} № ${esc(v.number)}</a></h4><table class="data" style="max-width:560px"><tr><td>Депо/Парк:</td><td><b>${esc(d?d.name:"")}</b></td></tr><tr><td>Модель:</td><td><b><a href="#/model/${m.id}">${esc(m.name)}</a></b></td></tr><tr><td>Построен:</td><td><b>${esc(v.built)}</b></td></tr><tr><td>Заводской №:</td><td><b>${esc(v.serial)}</b></td></tr><tr><td>Состояние:</td><td>${VSTATUS[v.status]}</td></tr><tr><td>Назначение:</td><td>${{passenger:"Пассажирский",service:"Служебный",museum:"Музейный"}[v.purpose]}</td></tr></table>`:""}
+  <h4>Параметры съёмки</h4><table class="data" style="max-width:460px">${Object.entries(p.exif||{}).map(([k,val])=>`<tr><td>${esc(k)}:</td><td>${esc(val)}</td></tr>`).join("")}</table></div></div>
+  ${canMod()&&p.votes.length?`<h4>Голоса модераторов</h4><table class="data" style="max-width:600px"><tr><th>Модератор</th><th>И</th><th>К</th><th>Особое</th></tr>${p.votes.map(vt=>`<tr><td>${esc(U(vt.mod).username)}</td><td>${vt.info>0?"+":vt.info<0?"−":"0"}</td><td>${vt.quality>0?"+":vt.quality<0?"−":"0"}</td><td>${vt.reject?"не подлежит":vt.hold?"задержать":""}</td></tr>`).join("")}</table>`:""}
+  <h4>Комментарии · ${p.comments.length}</h4>${p.comments.map(cm=>`<div class="comment" id="c${cm.id}"><div class="head">${fmtDT(cm.created)} · <a href="#/photo/${p.id}">Ссылка</a></div><b><a href="#/user/${cm.author}">${esc(U(cm.author).username)}</a></b>${roleBadge(U(cm.author).role)}${cm.parent?`<div class="quote">&gt; ${esc((p.comments.find(x=>x.id===cm.parent)||{}).text||"")}</div>`:""}<div>${esc(cm.text)}</div><div class="small"><span class="rate${cm.rating<0?" neg":""}">${cm.rating>0?"+":""}${cm.rating}</span>${u?` · <a href="#" onclick="rateComment(${p.id},${cm.id},1);return false">+</a> / <a href="#" onclick="rateComment(${p.id},${cm.id},-1);return false">−</a> · <a href="#" onclick="window._reply=${cm.id};document.getElementById('replyinfo').innerHTML='Ответ на #${cm.id}';return false">Ответить</a>`:""}</div></div>`).join("")}
+  ${u?`<h4>Ваш комментарий</h4><div id="replyinfo" class="small"></div><textarea id="ctext" rows="4" cols="70"></textarea><br><button class="btn primary" onclick="addComment(${p.id})">Отправить</button>`:`<div class="box">Вы не вошли на сайт. Комментарии могут оставлять только зарегистрированные пользователи.</div>`}`;
+};
+window.ratePhoto=function(id,val){const u=me();if(!u)return toast("Требуется вход","err");const p=photo(id);if(p.author===u.id)return toast("Нельзя оценивать своё фото","err");const key=id+"_"+u.id;const old=DB.ratings[key]||0;p.rating-=old;DB.ratings[key]=val;p.rating+=val;save();render()};
+window.rateComment=function(pid,cid,val){const u=me();if(!u)return toast("Требуется вход","err");const cm=photo(pid).comments.find(x=>x.id===cid);const key=pid+"_"+cid+"_"+u.id;const old=DB.cratings[key]||0;cm.rating-=old;DB.cratings[key]=val;cm.rating+=val;save();render()};
+window.addComment=function(pid){const u=me();if(!u)return;const text=$("#ctext").value.trim();if(!text)return toast("Пустой комментарий","err");photo(pid).comments.push({id:DB.seq.comment++,author:u.id,text,rating:0,created:Date.now(),parent:window._reply||null});window._reply=null;save();render();toast("Комментарий добавлен","ok")};
+window.refuseHold=function(id){const p=photo(id);p.status="rejected";const u=me();u.idx=Math.max(1,u.idx-1);DB.journal.unshift({user:u.id,photo:id,event:"Отказ от исправления",delta:-1,created:Date.now()});save();render();toast("Отклонено, индекс −1","err")};
+window.requestReview=function(id){const c=prompt("Аргументы для пересмотра:");if(c===null)return;const p=photo(id);p.status="queue";p.review=true;p.votes=[];DB.journal.unshift({user:me().id,photo:id,event:"Заявка на пересмотр: "+c,delta:0,created:Date.now()});save();render();toast("Отправлено на пересмотр","ok")};
+P.gallery=(id)=>{
+  const g=DB.galleries.find(x=>x.id===+id);
+  const photos=g?pubPhotos().filter(p=>p.gallery===g.id):pubPhotos().filter(p=>p.gallery);
+  const title=g?g.title:"Разные фотогалереи";
+  return `<div class="crumbs">${g?`<a href="#/city/${g.city}">${esc(city(g.city).name)}</a> → `:""}${esc(title)}</div><h1>${esc(title)}</h1>${g&&g.desc?`<div class="box">${esc(g.desc)}</div>`:""}
+  <div class="thumbs">${photos.map(p=>thumb(p)).join("")||'<div class="muted">В галерее пока нет фото. При загрузке выберите галерею вместо привязки к ТС.</div>'}</div>
+  <div class="small muted" style="margin-top:8px">Показано изображений: ${photos.length}. Фотографии отсортированы по дате съёмки, вверху самые новые.</div>`;
+};
+P.galleries=()=>`<h1>Разные фотогалереи</h1>${DB.galleries.map(g=>`<div class="box"><a href="#/gallery/${g.id}"><b>${esc(g.title)}</b></a> — ${esc(city(g.city).name)}<div class="small muted">${esc(g.desc)}</div></div>`).join("")}`;
+P.updates=(q)=>{
+  const page=+q.page||1,time=+q.time||72;const since=Date.now()-time*36e5;
+  let rows=pubPhotos().filter(p=>p.published>since&&(!q.city||p.city===+q.city)&&(!q.author||p.author===q.author)).sort((a,b)=>b.published-a.published);
+  const total=rows.length;rows=rows.slice((page-1)*CFG.PAGE,page*CFG.PAGE);
+  const base=`#/updates?time=${time}&city=${q.city||""}&author=${q.author||""}`;
+  const cities=[...new Set(pubPhotos().map(p=>p.city))];
+  return `<h1>Новые фотографии за ${time} ч.</h1><div class="filters">${[24,72,168].map(t=>t===time?`<b>${t} ч</b>`:`<a href="#/updates?time=${t}">${t} ч</a>`).join(" · ")}</div>
+  <div class="filters">Город: <select onchange="go('${base}&city='+this.value)"><option value="">(все)</option>${cities.map(c=>`<option value="${c}" ${+q.city===c?"selected":""}>${esc(city(c).name)}</option>`).join("")}</select></div>
+  ${pager(total,page,CFG.PAGE,base)}<table class="data">${rows.map(p=>`<tr><td style="white-space:nowrap">${fmtDT(p.published)}</td><td style="width:216px">${thumb(p)}</td><td>${esc(p.note)}</td></tr>`).join("")||'<tr><td class="muted">Нет фото за период</td></tr>'}</table>
+  <div class="small muted">Всего добавлено за период: ${total}</div>${pager(total,page,CFG.PAGE,base)}`;
+};
+P.top=(q)=>{
+  const mode=q.mode||"views";const since=Date.now()-864e5;
+  let rows=pubPhotos().filter(p=>p.published>since);
+  rows=mode==="commented"?rows.sort((a,b)=>b.comments.length-a.comments.length):rows.sort((a,b)=>mode==="reverse"?a.views-b.views:b.views-a.views);
+  rows=rows.slice(0,30);
+  const titles={views:"30 самых просматриваемых фото за 24 часа",reverse:"30 самых непросматриваемых",commented:"Наиболее обсуждаемые за 24 часа"};
+  return `<h1>${titles[mode]}</h1><div class="filters">${Object.entries(titles).map(([k,n])=>k===mode?`<b>${n}</b>`:`<a href="#/top?mode=${k}">${n}</a>`).join(" · ")}</div><div class="thumbs">${rows.map(p=>thumb(p)).join("")||'<div class="muted">Нет данных</div>'}</div>`;
+};
+P.upload=(q)=>{
+  const u=me();if(!u)return '<div class="flash err">К данному разделу имеют доступ только зарегистрированные пользователи. <a href="#/login">Войти</a></div>';
+  const fix=+q.fix||0;
+  const cities=DB.cities.filter(c=>c.status==="published");
+  const limit=u.idx<=10?Math.floor(u.idx):"∞";
+  const today=DB.photos.filter(p=>p.author===u.id&&new Date(p.created).toDateString()===new Date().toDateString()).length;
+  return `<h1>${fix?"Исправление фото #"+fix:"Загрузка фотографии"}</h1>
+  <div class="box small">Индекс загрузки: <b>${u.idx}</b> · лимит на сегодня: <b>${limit}</b> (загружено ${today}) · JPEG/WEBP, ширина от 1024 px рекомендуется. Фото сжимается браузером автоматически.${u.idx>=55?" При индексе ≥55 — прямая публикация.":""}</div>
+  <div class="formrow"><label>Файл ${fix?"(необязательно — можно оставить прежний)":"*"}</label><input type="file" id="f_file" accept="image/jpeg,image/webp,image/png"></div><div id="f_preview"></div>
+  <div class="formrow"><label>Город *</label><select id="f_city" onchange="fillUpload()">${cities.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
+  <div class="formrow"><label>Бортовой номер (привязка к БД) *</label><select id="f_vehicle"></select> <select id="f_bind"><option value="main">основная</option><option value="secondary">второстепенная</option></select></div>
+  <div class="formrow"><label>Или галерея (для инфраструктуры)</label><select id="f_gallery"><option value="">— нет —</option>${DB.galleries.map(g=>`<option value="${g.id}">${esc(g.title)}</option>`).join("")}</select></div>
+  <div class="formrow"><label>Маршрут</label><input id="f_route" size="12"></div>
+  <div class="formrow"><label>Место съёмки</label><input id="f_place" size="56"></div>
+  <div class="formrow"><label>Дата съёмки * (день / месяц / год)</label><input id="f_day" size="4" placeholder="ДД"> <select id="f_month"><option value="">ММ</option>${MONTHS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join("")}</select> <input id="f_year" size="6" placeholder="ГГГГ" value="2026"></div>
+  <div class="formrow"><label>Ракурс</label><div id="f_angles">${["↖","↑","↗","←","→","↙","↓","↘"].map(a=>`<span class="angle" data-a="${a}" onclick="pickAngle(this)">${a}</span>`).join("")}</div></div>
+  <div class="formrow"><label>Примечание</label><textarea id="f_note" rows="3" cols="56"></textarea></div>
+  <div class="formrow"><label><input type="checkbox" id="f_notauthor" class="chk"> Я не автор этого фото</label> <input id="f_source" size="36" placeholder="Автор / источник"></div>
+  <div class="formrow"><label>Лицензия</label><select id="f_license"><option>Copyright ©</option><option>CC BY</option><option>CC BY-SA</option><option>CC0</option></select></div>
+  <button class="btn primary" id="f_send" onclick="sendUpload(${fix})">${fix?"Вернуть в очередь":"Отправить"}</button><div id="flash2"></div>
+  <script>fillUpload();<\/script>`;
+};
+window.pickAngle=function(el){document.querySelectorAll("#f_angles .angle").forEach(x=>x.classList.remove("on"));el.classList.add("on")};
+window.fillUpload=function(){
+  const cid=+($("#f_city")?$("#f_city").value:0);
+  const vs=DB.vehicles.filter(v=>v.city===cid);
+  const sel=$("#f_vehicle");if(sel)sel.innerHTML=vs.map(v=>`<option value="${v.id}">№ ${esc(v.number)} — ${esc(model(v.model).name)}</option>`).join("")||'<option value="">— нет ТС —</option>';
+};
+let _upVersions=null;
+document.addEventListener("change",async e=>{
+  if(e.target.id!=="f_file")return;
+  const file=e.target.files[0];if(!file)return;
+  try{
+    const bmp=await createImageBitmap(file);
+    const mk=async(max,qual)=>{const s=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement("canvas");c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,"image/jpeg",qual))};
+    const main=await mk(1280,.82),thumbB=await mk(320,.78);
+    const toURL=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});
+    _upVersions={main:await toURL(main),thumb:await toURL(thumbB),w:bmp.width,h:bmp.height};
+    $("#f_preview").innerHTML=`<img src="${_upVersions.thumb}" style="max-width:200px;border:1px solid var(--line);border-radius:6px"> <span class="small">${_upVersions.w}×${_upVersions.h}px → ${(main.size/1024).toFixed(0)} КБ</span>`;
+  }catch(err){toast("Не удалось обработать файл","err")}
+});
+window.sendUpload=async function(fix){
+  const u=me();if(!u)return;
+  const y=+$("#f_year").value||0;
+  if(!fix&&!_upVersions)return toast("Выберите файл","err");
+  if(!fix&&!y)return toast("Укажите хотя бы год съёмки","err");
+  if(u.idx<=10){const today=DB.photos.filter(p=>p.author===u.id&&new Date(p.created).toDateString()===new Date().toDateString()).length;if(today>=Math.floor(u.idx))return toast("Дневной лимит загрузки исчерпан","err")}
+  const vid=+$("#f_vehicle").value||null,gid=+$("#f_gallery").value||null;
+  if(!fix&&!vid&&!gid)return toast("Нужна привязка к ТС или галерея","err");
+  const angleEl=document.querySelector("#f_angles .angle.on");
+  const data={city:+$("#f_city").value,vehicle:vid,gallery:gid,bind:$("#f_bind").value,route:$("#f_route").value.trim(),place:$("#f_place").value.trim(),
+    shot:shotText(y,+$("#f_month").value||null,+$("#f_day").value||null),y,m:+$("#f_month").value||null,d:+$("#f_day").value||null,
+    angle:angleEl?angleEl.dataset.a:"",note:$("#f_note").value.trim(),notAuthor:$("#f_notauthor").checked,source:$("#f_source").value.trim(),license:$("#f_license").value};
+  if(fix){const p=photo(fix);if(_upVersions){p.url=_upVersions.main}Object.assign(p,{place:data.place,note:data.note});p.status="queue";p.votes=[];p.reasons=[];DB.journal.unshift({user:u.id,photo:fix,event:"Возвращено в очередь после исправления",delta:0,created:Date.now()});save();toast("Фото возвращено в очередь","ok");go("#/lk");return}
+  let url=_upVersions.main;
+  if(LIVE&&CFG.UPLOAD_URL){
+    try{
+      const blob=await (await fetch(_upVersions.main)).blob();const tb=await (await fetch(_upVersions.thumb)).blob();
+      const fd=new FormData();fd.append("main",blob,"m.jpg");fd.append("thumb",tb,"s.jpg");
+      const sess=await LIVE.auth.getSession();
+      const r=await fetch(CFG.UPLOAD_URL,{method:"POST",headers:{Authorization:"Bearer "+sess.data.session.access_token},body:fd});
+      const j=await r.json();if(!r.ok)throw new Error(j.error);url=j.url_main;
+    }catch(e){toast("Живая загрузка недоступна ("+e.message+"), сохранено локально","err")}
+  }
+  const id=DB.seq.photo++;
+  const direct=u.idx>=55;
+  DB.photos.push({id,author:u.id,...data,url,views:0,rating:0,exif:{"Производитель камеры":"—","Модель камеры":"—"},status:direct?"published":"queue",created:Date.now(),published:direct?Date.now():null,reasons:[],votes:[],comments:[]});
+  DB.journal.unshift({user:u.id,photo:id,event:direct?"Прямая публикация":"Загружено в очередь",delta:0,created:Date.now()});
+  save();_upVersions=null;toast(direct?"Опубликовано сразу (индекс ≥55)":"Фото отправлено в очередь","ok");go("#/lk");
+};
+P.queue=()=>{
+  if(!canMod())return '<div class="flash err">Раздел доступен только фотомодераторам.</div>';
+  const rows=DB.photos.filter(p=>p.status==="queue").sort((a,b)=>a.created-b.created);
+  return `<h1>Очередь модерации · ${rows.length}</h1><div class="thumbs">${rows.map(p=>thumb(p,`<div>${fmtDT(p.created)} · <a href="#/review/${p.id}"><b>Рассмотреть</b></a></div>`)).join("")||'<div class="muted">Очередь пуста 🎉</div>'}</div>`;
+};
+P.review=(id)=>{
+  if(!canMod())return '<div class="flash err">Только фотомодераторы.</div>';
+  const p=photo(id);if(!p)return '<div class="flash err">Фото не найдено</div>';
+  if(p.status!=="queue")return `<div class="flash">Фото уже рассмотрено (${PSTATUS[p.status]}). <a href="#/queue">К очереди</a></div>`;
+  const u=me();if(p.author===u.id)return '<div class="flash err">Нельзя голосовать по своему фото.</div>';
+  return `<h1>Рассмотрение фото #${id}</h1><div class="photo-main"><img src="${p.url}"></div>
+  <div class="caption">${photoCap(p)}</div><div>${esc(p.place)} · ${esc(p.shot)} · ракурс ${esc(p.angle)} · ${esc(p.note)}</div>
+  <div class="small">Автор: ${esc(U(p.author).username)}${p.notAuthor?" · не автор, источник: "+esc(p.source):""} · загружено ${fmtDT(p.created)}</div>
+  <h4>Голоса (${p.votes.length}/3)</h4><div class="small">${p.votes.map(v=>`${esc(U(v.mod).username)}: И${v.info>0?"+":v.info<0?"−":"0"} К${v.quality>0?"+":v.quality<0?"−":"0"}${v.reject?" · не подлежит":""}${v.hold?" · задержать":""}`).join(" · ")||"нет"}</div>
+  <div class="votebox"><div class="formrow"><label>Информационная ценность (И)</label><select id="v_info"><option value="1">+ повышенная</option><option value="0" selected>средне</option><option value="-1">− пониженная</option></select></div>
+  <div class="formrow"><label>Качество и красота (К)</label><select id="v_quality"><option value="1">+ повышенная</option><option value="0" selected>средне</option><option value="-1">− пониженная</option></select></div>
+  <div class="formrow"><label><input type="checkbox" id="v_reject" class="chk"> Фото не подлежит публикации</label> <label><input type="checkbox" id="v_hold" class="chk"> Задержать для исправления</label></div>
+  <div class="formrow"><label>Замечания (обязательны при «−»)</label><div class="remarks-list">${REMARKS.map((r,i)=>`<label><input type="checkbox" class="v_rem chk" value="${i}"> ${esc(r)}</label>`).join("")}</div></div>
+  <div class="formrow"><label>Комментарий модератора</label><input id="v_comment" size="64"></div>
+  <button class="btn primary" onclick="castVote(${id})">Проголосовать</button> <a href="#/queue" style="margin-left:10px">Следующее фото</a></div>`;
+};
+window.castVote=function(id){
+  const p=photo(id),u=me();
+  const info=+$("#v_info").value,quality=+$("#v_quality").value,reject=$("#v_reject").checked,hold=$("#v_hold").checked;
+  const remarks=[...document.querySelectorAll(".v_rem:checked")].map(x=>+x.value);
+  if((info===-1||quality===-1)&&!remarks.length&&!reject)return toast("При оценке «−» укажите хотя бы одно замечание","err");
+  p.votes=p.votes.filter(v=>v.mod!==u.id);
+  p.votes.push({mod:u.id,info,quality,reject,hold,remarks,comment:$("#v_comment").value});
+  const n=p.votes.length,nr=p.votes.filter(v=>v.reject).length,nh=p.votes.filter(v=>v.hold).length;
+  const cnt={};p.votes.forEach(v=>v.remarks.forEach(r=>cnt[r]=(cnt[r]||0)+1));
+  let reasons=Object.entries(cnt).filter(([,c])=>c>=2).map(([r])=>+r);
+  let dec=null;
+  if(nr>=2){dec="rejected";reasons=[...new Set([...reasons,7])]}
+  else if(nh>=2)dec="held";
+  else{
+    const maj=key=>{const c={};p.votes.forEach(v=>c[v[key]]=(c[v[key]]||0)+1);const e=Object.entries(c).find(([,x])=>x>=2);return e?+e[0]:null};
+    let im=maj("info"),qm=maj("quality");
+    if(n>=3){im=im??0;qm=qm??0;if(!reasons.length)reasons=[...new Set(p.votes.flatMap(v=>v.remarks))];
+      dec=(im===-1&&qm===-1)?"rejected":(im===1&&qm===-1)?"conditional":"published";p._im=im}
+    else if(im!==null&&qm!==null){dec=(im===-1&&qm===-1)?"rejected":(im===1&&qm===-1)?"conditional":"published";p._im=im}
+  }
+  if(!dec){save();toast("Голос учтён, ждём остальных модераторов","ok");render();return}
+  const author=U(p.author);
+  if(dec==="held"){p.status="held";p.reasons=reasons;DB.journal.unshift({user:author.id,photo:id,event:"Задержано для исправления",delta:0,created:Date.now()})}
+  else if(dec==="rejected"){
+    const rejN=DB.photos.filter(x=>x.author===author.id&&x.status==="rejected"&&x.created>Date.now()-864e5*30).length+1;
+    const delta=rejN===1?0:rejN<=3?-1:rejN<=5?-3:-7;
+    author.idx=Math.max(1,author.idx+delta);p.status="rejected";p.reasons=reasons;
+    DB.journal.unshift({user:author.id,photo:id,event:"Отклонено",delta,created:Date.now()});
+  }else{
+    let delta=dec==="conditional"?0:p.notAuthor?0.1:(p._im===1?0.5:0.2);
+    if(p.review)delta+=0.5;
+    author.idx=Math.min(60,author.idx+delta);p.status=dec;p.published=Date.now();p.reasons=[];
+    DB.journal.unshift({user:author.id,photo:id,event:dec==="conditional"?"Опубликовано условно":"Опубликовано",delta,created:Date.now()});
+  }
+  save();toast("Решение: "+PSTATUS[dec],"ok");go("#/queue");
+};
+P.lk=(q)=>{
+  const u=me();if(!u)return '<div class="flash err">Требуется вход. <a href="#/login">Войти</a></div>';
+  const tab=q.tab||"info";
+  const tabs={info:"Информация",journal:"Журнал и мои фото",cities:"Мои города",subs:"Предложения ТС",connect:"Подключение"};
+  if(isStaff())tabs.admin="База (админ)";
+  let body="";
+  if(tab==="info"){
+    const myP=DB.photos.filter(p=>p.author===u.id);
+    body=`<table class="data" style="max-width:540px"><tr><td>Имя:</td><td><b>${esc(u.username)}</b>${roleBadge(u.role)}</td></tr>
+    <tr><td>Роль:</td><td>${{owner:"Владелец",admin:"Администратор",photomod:"Фотомодератор",user:"Пользователь"}[u.role]}</td></tr>
+    <tr><td>Дата регистрации:</td><td>${fmtD(u.created)}</td></tr>
+    <tr><td>Индекс загрузки:</td><td><b>${u.idx}</b> ${u.idx<=10?`(лимит в день: ${Math.floor(u.idx)})`:"(без дневного лимита)"}${u.idx>=55?" · прямая публикация":""}</td></tr>
+    <tr><td>Фотографий:</td><td>${myP.length} (опубликовано ${myP.filter(p=>["published","conditional"].includes(p.status)).length})</td></tr>
+    <tr><td>О себе:</td><td>${esc(u.about||"")}</td></tr></table><div class="box"><a href="#/upload"><b>Загрузить фото</b></a></div>`;
+  }
+  if(tab==="journal"){
+    const myP=DB.photos.filter(p=>p.author===u.id).sort((a,b)=>b.created-a.created);
+    const j=DB.journal.filter(x=>x.user===u.id);
+    body=`<h4>Мои фотографии</h4><table class="data"><tr><th>Фото</th><th>Статус</th><th>Замечания</th><th>Действия</th></tr>${myP.map(p=>`<tr><td><a href="#/photo/${p.id}">#${p.id}</a> ${photoCap(p)}</td><td>${statusBadge(p.status)}</td><td class="small">${(p.reasons||[]).map(r=>esc(REMARKS[r]||r)).join("; ")}</td><td class="small">${p.status==="held"?`<a href="#/upload?fix=${p.id}">Исправить</a>`:""}${p.status==="rejected"?`<a href="#" onclick="requestReview(${p.id});return false">Пересмотр</a>`:""}</td></tr>`).join("")}</table>
+    <h4>Журнал</h4><table class="data" style="max-width:660px"><tr><th>Дата</th><th>Фото</th><th>Событие</th><th>Индекс</th></tr>${j.map(x=>`<tr><td>${fmtDT(x.created)}</td><td>${x.photo?`<a href="#/photo/${x.photo}">#${x.photo}</a>`:""}</td><td>${esc(x.event)}</td><td>${x.delta>0?"+":""}${x.delta||""}</td></tr>`).join("")||'<tr><td colspan="4" class="muted">Пусто</td></tr>'}</table>`;
+  }
+  if(tab==="cities"){
+    const mine=DB.cities.filter(c=>c.by===u.id);
+    body=`<div class="box"><a href="#" onclick="openCityForm();return false">Создать город</a></div><table class="data"><tr><th>Город</th><th>Страна</th><th>Статус</th><th>Причина</th></tr>${mine.map(c=>`<tr><td>${c.status==="published"?`<a href="#/city/${c.id}">${esc(c.name)}</a>`:esc(c.name)}</td><td>${esc(c.country)}</td><td>${{pending:"На модерации",published:"Опубликован",rejected:"Отклонён"}[c.status]}</td><td class="small">${esc(c.reason||"")}</td></tr>`).join("")||'<tr><td colspan="4" class="muted">Вы ещё не создавали городов</td></tr>'}</table>`;
+  }
+  if(tab==="subs"){
+    const mine=DB.subs.filter(s=>s.user===u.id);
+    body=`<h4>Предложить ТС в базу</h4><div class="box"><div class="formrow"><label>Город</label><select id="s_city">${DB.cities.filter(c=>c.status==="published").map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="formrow"><label>Модель</label><select id="s_model">${DB.models.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></div>
+    <div class="formrow"><label>Бортовой №</label><input id="s_number" size="12"></div>
+    <div class="formrow"><label>Зав.№ / год постройки</label><input id="s_serial" size="9"> <input id="s_built" size="9"></div>
+    <div class="formrow"><label>Примечание</label><input id="s_note" size="50"></div>
+    <button class="btn primary" onclick="sendSub()">Отправить заявку</button></div>
+    <h4>Мои заявки</h4><table class="data"><tr><th>Дата</th><th>Город</th><th>№</th><th>Статус</th></tr>${mine.map(s=>`<tr><td>${fmtD(s.created)}</td><td>${esc(city(s.city).name)}</td><td>${esc(s.number)}</td><td>${s.status}</td></tr>`).join("")||'<tr><td colspan="4" class="muted">Нет заявок</td></tr>'}</table>`;
+  }
+  if(tab==="admin"&&isStaff()){
+    const pend=DB.subs.filter(s=>s.status==="pending");
+    body=`<h4>Заявки на ТС (${pend.length})</h4><table class="data"><tr><th>Автор</th><th>Город</th><th>№</th><th>Модель</th><th></th></tr>${pend.map(s=>`<tr><td>${esc(U(s.user).username)}</td><td>${esc(city(s.city).name)}</td><td>${esc(s.number)}</td><td>${esc(model(s.model).name)}</td><td><button class="btn ok" onclick="modSub(${s.id},true)">Принять</button> <button class="btn danger" onclick="modSub(${s.id},false)">Отклонить</button></td></tr>`).join("")||'<tr><td colspan="5" class="muted">Нет заявок</td></tr>'}</table>
+    <div class="box"><a href="#/list">Перейти к таблицам ТС для добавления/правки</a> · <a href="#/citymod">Модерация городов</a> · <a href="#/news">Добавить новость</a></div>`;
+  }
+  if(tab==="connect"){
+    body=`<div class="box"><h4>Подключение к Supabase (необязательно)</h4><div class="small muted">Без ключей сайт работает в демо-режиме с сохранением в браузере. С ключами — живая БД.</div>
+    <div class="formrow"><label>SUPABASE_URL</label><input id="cf_url" size="52" value="${esc(CFG.SUPABASE_URL)}" placeholder="https://xxx.supabase.co"></div>
+    <div class="formrow"><label>SUPABASE_ANON_KEY</label><input id="cf_key" size="52" value="${esc(CFG.SUPABASE_ANON_KEY)}"></div>
+    <div class="formrow"><label>UPLOAD_URL (воркер)</label><input id="cf_up" size="52" value="${esc(CFG.UPLOAD_URL)}" placeholder="https://ott-upload.xxx.workers.dev"></div>
+    <button class="btn primary" onclick="saveCfg()">Сохранить и подключить</button> <button class="btn" onclick="resetDemo()">Сбросить демо-данные</button></div>`;
+  }
+  return `<h1>Личный кабинет</h1><div class="filters">${Object.entries(tabs).map(([k,n])=>k===tab?`<b>${n}</b>`:`<a href="#/lk?tab=${k}">${n}</a>`).join(" · ")}</div>${body}`;
+};
+window.saveCfg=function(){CFG.SUPABASE_URL=$("#cf_url").value.trim();CFG.SUPABASE_ANON_KEY=$("#cf_key").value.trim();CFG.UPLOAD_URL=$("#cf_up").value.trim();localStorage.setItem("ott_cfg",JSON.stringify(CFG));toast("Сохранено, подключаюсь…","ok");tryLive().then(render)};
+window.resetDemo=function(){if(!confirm("Сбросить все локальные данные к начальным?"))return;localStorage.removeItem(DBKEY);load();toast("Демо-данные сброшены","ok");render()};
+window.sendSub=function(){const n=$("#s_number").value.trim();if(!n)return toast("Укажите номер","err");DB.subs.push({id:Date.now(),user:me().id,city:+$("#s_city").value,model:+$("#s_model").value,number:n,serial:$("#s_serial").value,built:$("#s_built").value,note:$("#s_note").value,status:"pending",created:Date.now()});save();toast("Заявка отправлена","ok");render()};
+window.modSub=function(id,ok){const s=DB.subs.find(x=>x.id===id);s.status=ok?"approved":"rejected";if(ok){DB.vehicles.push({id:DB.seq.vehicle++,city:s.city,depot:(DB.depots.find(d=>d.city===s.city)||{}).id||null,model:s.model,number:s.number,serial:s.serial,built:s.built,since:"",start:"",withdrawn:"",scrapped:"",status:"operating",purpose:"passenger",note:s.note,history:""});DB.changes.unshift({id:Date.now(),by:me().id,city:s.city,text:"Добавлено ТС № "+s.number+" (по заявке)",created:Date.now()})}save();toast(ok?"Принято":"Отклонено","ok");render()};
+P.citymod=()=>{
+  if(!isStaff())return '<div class="flash err">Только администрация.</div>';
+  const pend=DB.cities.filter(c=>c.status==="pending");
+  return `<h1>Модерация городов · ${pend.length}</h1>${pend.map(c=>`<div class="box"><b>${esc(c.name)}</b> (${esc(c.country)}${c.region?", "+esc(c.region):""})<div class="small">Виды: ${c.kinds.map(kindName).join(", ")} · автор: ${esc(U(c.by).username)} · ${fmtDT(c.created)}</div>${c.desc?`<div class="small">${esc(c.desc)}</div>`:""}<div style="margin-top:7px"><button class="btn ok" onclick="modCity(${c.id},true)">Опубликовать для всех</button> <button class="btn danger" onclick="modCity(${c.id},false)">Отклонить</button></div></div>`).join("")||'<div class="muted">Нет городов на модерации</div>'}`;
+};
+window.modCity=function(id,ok){const c=city(id);if(ok){c.status="published";c.published=Date.now()}else{const r=prompt("Причина отклонения:");if(r===null)return;c.status="rejected";c.reason=r}save();toast(ok?"Город опубликован":"Город отклонён","ok");render()};
+P.admin=()=>{
+  const groups={owner:"Руководство (владелец)",admin:"Администраторы",photomod:"Фотомодераторы"};
+  let h="<h1>Редколлегия</h1>";
+  for(const [r,t] of Object.entries(groups))h+=`<h4>${t}</h4>${DB.users.filter(u=>u.role===r).map(u=>`<div>• <a href="#/user/${u.id}"><b>${esc(u.username)}</b></a></div>`).join("")||'<div class="muted small">—</div>'}`;
+  const u=me();
+  if(u&&u.role==="owner")h+=`<h4>Управление ролями (только владелец)</h4><table class="data" style="max-width:660px"><tr><th>Пользователь</th><th>Роль</th><th></th></tr>${DB.users.filter(x=>x.role!=="owner").map(x=>`<tr><td>${esc(x.username)}</td><td><select id="r_${x.id}">${["user","photomod","admin"].map(r=>`<option value="${r}" ${x.role===r?"selected":""}>${{user:"пользователь",photomod:"фотомодератор",admin:"админ"}[r]}</option>`).join("")}</select></td><td><button class="btn" onclick="setRole('${x.id}')">Сохранить</button></td></tr>`).join("")}</table>`;
+  return h;
+};
+window.setRole=function(id){U(id).role=$("#r_"+id).value;save();toast("Роль обновлена","ok");render()};
+P.user=(id)=>{
+  const u=U(id);if(!u)return '<div class="flash err">Пользователь не найден</div>';
+  const photos=pubPhotos().filter(p=>p.author===u.id).sort((a,b)=>b.published-a.published);
+  const rating=photos.reduce((s,p)=>s+p.rating,0);
+  return `<h1>${esc(u.username)}${roleBadge(u.role)}</h1><table class="data" style="max-width:480px"><tr><td>Дата регистрации:</td><td>${fmtD(u.created)}</td></tr>${u.city?`<tr><td>Город:</td><td>${esc(u.city)}</td></tr>`:""}${u.gender?`<tr><td>Пол:</td><td>${esc(u.gender)}</td></tr>`:""}<tr><td>Рейтинг:</td><td>фото <b>${rating>0?"+":""}${rating}</b></td></tr><tr><td>Роль:</td><td>${{owner:"Владелец",admin:"Администратор",photomod:"Фотомодератор",user:"Пользователь"}[u.role]}</td></tr>${u.about?`<tr><td>О себе:</td><td>${esc(u.about)}</td></tr>`:""}</table><h4>Последние фотографии</h4><div class="thumbs">${photos.slice(0,24).map(p=>thumb(p)).join("")||'<div class="muted">Нет фотографий</div>'}</div>`;
+};
+P.search=(q)=>{
+  const t=q.t||"photos",qs=q.q||"";
+  let res="";
+  if(qs){
+    const s=qs.toLowerCase();
+    if(t==="photos")res=`<div class="thumbs">${pubPhotos().filter(p=>(p.place+p.route+p.note).toLowerCase().includes(s)).map(p=>thumb(p)).join("")||"Ничего не найдено"}</div>`;
+    if(t==="vehicles")res=`<table class="data"><tr><th>№</th><th>Модель</th><th>Город</th></tr>${DB.vehicles.filter(v=>v.number.toLowerCase().includes(s)).map(v=>`<tr class="st-${v.status}"><td><a href="#/vehicle/${v.id}">${esc(v.number)}</a></td><td>${esc(model(v.model).name)}</td><td>${esc(city(v.city).name)}</td></tr>`).join("")||'<tr><td colspan="3">Ничего не найдено</td></tr>'}</table>`;
+    if(t==="comments"){const cs=[];DB.photos.forEach(p=>p.comments.forEach(c=>{if(c.text.toLowerCase().includes(s))cs.push({c,p})}));res=cs.map(({c,p})=>`<div class="comment"><b>${esc(U(c.author).username)}</b> · <a href="#/photo/${p.id}">к фото</a><div>${esc(c.text)}</div></div>`).join("")||"Ничего не найдено"}
+    if(t==="authors")res=DB.users.filter(u=>u.username.toLowerCase().includes(s)).map(u=>`<div><a href="#/user/${u.id}">${esc(u.username)}</a>${roleBadge(u.role)}</div>`).join("")||"Ничего не найдено";
+  }
+  return `<h1>Поиск</h1><div class="filters">${Object.entries({photos:"Фотографии",vehicles:"ТС",comments:"Комментарии",authors:"Авторы"}).map(([k,n])=>k===t?`<b>${n}</b>`:`<a href="#/search?t=${k}">${n}</a>`).join(" · ")}</div>
+  <form class="box" onsubmit="go('#/search?t=${t}&q='+encodeURIComponent(this.q.value));return false"><input name="q" size="40" value="${esc(qs)}"> <button class="btn">Найти</button></form>${res}`;
+};
+P.rules=(q)=>{
+  const p=q.p||"main";
+  const tabs={main:"Правила сайта",pub:"Критерии отбора фотографий",reasons:"Замечания к фотографиям",index:"Индекс загрузки"};
+  let body="";
+  if(p==="main")body=`<div class="box">OpenTransportTable — некоммерческая база данных и фотогалерея городского электротранспорта. Города создают пользователи; после проверки администрацией город публикуется для всех. Загружая фото, вы подтверждаете авторство или наличие разрешения. Запрещены оскорбления, флуд, политика, реклама и чужие материалы без разрешения. Комментарии и оценки доступны зарегистрированным пользователям.</div>`;
+  if(p==="pub")body=`<div class="box">Принимаются фотографии трамваев, троллейбусов, метро, монорельса, фуникулёров, транслора, муверов, маглева, электробусов и их инфраструктуры. Фото должно быть чётким, с ровным горизонтом, нормальной экспозицией; ТС помещается в кадр целиком, не загороджено. Рекомендуемая ширина — от 1024 px. Решение принимается коллективно: три голоса фотомодераторов по шкалам «Информационная ценность» и «Качество и красота». И+К+ и И−К+ — публикация; И+К− — условная; И−К− — отклонение. Два одинаковых голоса — решение сразу.</div>`;
+  if(p==="index")body=`<div class="box">При регистрации — 5, минимум — 1, максимум — 60. Публикация авторского: И+ +0.5, И− +0.2; неавторское +0.1; условная 0. Отклонения за 30 дней: 1-е — 0, 2–3-е — −1, 4–5-е — −3, 6+ — −7 (не ниже 1). Отказ от исправления — −1. При индексе ≤10 дневной лимит равен индексу. При ≥55 — прямая публикация. Пересмотр при публикации даёт +0.5.</div>`;
+  if(p==="reasons")body=REMARKS.map(r=>`<h4>${esc(r)}</h4><div class="small muted">Замечание модератора; при указании двумя и более модераторами показывается автору в журнале.</div>`).join("");
+  return `<h1>Правила сайта</h1><div class="filters">${Object.entries(tabs).map(([k,n])=>k===p?`<b>${n}</b>`:`<a href="#/rules?p=${k}">${n}</a>`).join(" · ")}</div>${body}`;
+};
+P.news=(q)=>{
+  const rows=DB.news.filter(n=>q.site?n.kind==="site":true).sort((a,b)=>b.created-a.created);
+  return `<h1>${q.site?"Новости сайта":"Новости и хронология"}</h1>${rows.map(n=>`<div style="margin:9px 0"><b>${n.city?`<a href="#/city/${n.city}">${esc(city(n.city).name)}</a>, `:""}${fmtD(n.created)}</b><br>${esc(n.text)}</div>`).join("")||'<div class="muted">Нет новостей</div>'}
+  ${isStaff()?`<h4>Добавить новость</h4><div class="box"><select id="n_kind"><option value="site">Новость сайта</option><option value="city">Хронология города</option></select> <select id="n_city">${DB.cities.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select> <input id="n_text" size="52" placeholder="Текст"> <button class="btn primary" onclick="addNews()">Добавить</button></div>`:""}`;
+};
+window.addNews=function(){const t=$("#n_text").value.trim();if(!t)return toast("Пустой текст","err");DB.news.unshift({id:DB.seq.news++,kind:$("#n_kind").value,city:$("#n_kind").value==="city"?+$("#n_city").value:null,text:t,created:Date.now(),by:me().id});save();toast("Новость добавлена","ok");render()};
+P.changes=()=>`<h1>Изменения в базе данных</h1><table class="data"><tr><th>Дата</th><th>Кто</th><th>Город</th><th>Изменение</th></tr>${DB.changes.sort((a,b)=>b.created-a.created).map(c=>`<tr><td>${fmtDT(c.created)}</td><td>${esc(U(c.by)?U(c.by).username:"")}</td><td>${c.city?`<a href="#/city/${c.city}">${esc(city(c.city).name)}</a>`:""}</td><td>${esc(c.text)}</td></tr>`).join("")||'<tr><td colspan="4" class="muted">Пока пусто</td></tr>'}</table>`;
+P.login=()=>`<h1>Вход на сайт</h1><div class="box" style="max-width:380px">
+  <div class="formrow"><label>Имя пользователя</label><input id="l_name" size="30"></div>
+  <div class="formrow"><label>Пароль</label><input id="l_pass" type="password" size="30"></div>
+  <button class="btn primary" onclick="doLogin()">Войти</button> · <a href="#/register">Регистрация</a></div>
+  <h4>Быстрый вход (демо)</h4><div class="box small">
+  <button class="btn" onclick="login('u1')">👑 Владелец</button> <button class="btn" onclick="login('u2')">📷 Фотомод</button> <button class="btn" onclick="login('u3')">Пользователь</button>
+  <div class="muted" style="margin-top:6px">Пароли: owner123 / mod123 / user123</div></div>`;
+window.doLogin=function(){const u=DB.users.find(x=>x.username.toLowerCase()===$("#l_name").value.trim().toLowerCase()&&x.pass===$("#l_pass").value);if(!u)return toast("Неверное имя или пароль","err");login(u.id)};
+window.login=login;
+P.register=()=>`<h1>Регистрация</h1><div class="box small">Регистрируясь, вы принимаете <a href="#/rules">Правила сайта</a>.</div>
+  <div class="box" style="max-width:380px"><div class="formrow"><label>Имя пользователя *</label><input id="r_name" size="30"></div>
+  <div class="formrow"><label>Пароль *</label><input id="r_pass" type="password" size="30"></div>
+  <div class="formrow"><label><input type="checkbox" id="r_agree" class="chk"> Я принимаю правила</label></div>
+  <button class="btn primary" onclick="doRegister()">Зарегистрироваться</button></div>`;
+window.doRegister=function(){
+  if(!$("#r_agree").checked)return toast("Необходимо принять правила","err");
+  const name=$("#r_name").value.trim(),pass=$("#r_pass").value;
+  if(!name||!pass)return toast("Заполните поля","err");
+  if(DB.users.some(u=>u.username.toLowerCase()===name.toLowerCase()))return toast("Имя занято","err");
+  const id="u"+Date.now();
+  DB.users.push({id,username:name,pass,role:DB.users.some(u=>u.role==="owner")?"user":"owner",city:"",gender:"",about:"",idx:5,created:Date.now()});
+  save();login(id);
+};
+/* ================= ROUTER ================= */
+function render(){
+  const {page,id,q}=parseHash();
+  const fn=P[page]||P.home;
+  const view=$("#view");
+  view.classList.remove("fadein");void view.offsetWidth;view.classList.add("fadein");
+  view.innerHTML=fn(id,q);
+  renderUserbox();
+  window.scrollTo({top:0});
+  if(page==="upload")fillUpload();
+}
+window.addEventListener("hashchange",render);
+buildMenu();render();tryLive();
+</script>
+</body>
+</html>
